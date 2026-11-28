@@ -491,3 +491,5 @@ $RECYCLE.BIN/
 /playwright/.auth/
 /user.json
 .azure
+# Claude Code personal settings
+.claude/settings.local.json

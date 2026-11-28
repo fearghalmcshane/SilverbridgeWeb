@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "enabledMcpjsonServers": [
+    "aspire"
+  ],
+  "permissions": {
+    "allow": [
+      "Bash(dotnet build *)",
+      "Bash(dotnet restore *)",
+      "Bash(dotnet test *)",
+      "Bash(dotnet format *)",
+      "Bash(dotnet ef migrations list *)",
+      "Bash(dotnet ef migrations add *)",
+      "Bash(dotnet new list *)",
+      "Bash(aspire describe *)",
+      "Bash(aspire logs *)",
+      "Bash(aspire otel *)",
+      "Bash(aspire docs *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(pwsh eng/check-agent-docs.ps1 *)",
+      "mcp__aspire"
+    ],
+    "deny": [
+      "Bash(aspire deploy *)",
+      "Bash(git push --force *)"
+    ]
+  }
+}

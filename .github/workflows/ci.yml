@@ -13,6 +13,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Check agent documentation
+        shell: pwsh
+        run: ./eng/check-agent-docs.ps1
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:

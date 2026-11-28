@@ -1,0 +1,8 @@
+{
+  // Copilot (Agents window / Copilot CLI) and Claude Code discover AGENTS.md, nested AGENTS.md,
+  // .claude/skills, .github/agents and .claude/agents natively. These settings only affect the
+  // deprecated "Local" harness so it sees the same instructions; CLAUDE.md just imports AGENTS.md.
+  "chat.useAgentsMdFile": true,
+  "chat.useNestedAgentsMdFiles": true,
+  "chat.useClaudeMdFile": false
+}

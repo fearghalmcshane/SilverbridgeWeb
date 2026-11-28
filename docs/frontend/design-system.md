@@ -1,0 +1,103 @@
+# WebUI design system
+
+The WebUI ([src/Frontend/SilverbridgeWeb.WebUI](../../src/Frontend/SilverbridgeWeb.WebUI)) is Blazor **Interactive Server** with **MudBlazor**. These are the rules for new and changed pages. Folder layout and WebUI coding rules are in [src/Frontend/SilverbridgeWeb.WebUI/AGENTS.md](../../src/Frontend/SilverbridgeWeb.WebUI/AGENTS.md).
+
+## Theme
+
+Source: [Theme/SilverbridgeTheme.cs](../../src/Frontend/SilverbridgeWeb.WebUI/Theme/SilverbridgeTheme.cs), applied by `MudThemeProvider` in [Layout/MainLayout.razor](../../src/Frontend/SilverbridgeWeb.WebUI/Layout/MainLayout.razor).
+
+| Token | Light | Dark |
+|---|---|---|
+| Brand blue `#263C9F` (`BrandBlue`) | `Primary`, app bar background, drawer icons | `Primary` is the lighter `#AAB9FF` |
+| Brand yellow `#FCCF02` (`BrandYellow`) | Not in the light palette. `Secondary` is the accessible gold `#735A00` (`AccessibleGold`). Yellow appears through `--silverbridge-yellow` (focus outline, skip link, accents). | `Secondary` |
+| Tertiary | `#0C6B58` | `#69D6BC` |
+| Background / Surface | `#F5F7FC` / `#FFFFFF` | `#0C1224` / `#151F38` |
+
+Layout properties: border radius `12px`, app bar height `68px`, left drawer width `284px`.
+
+- Use MudBlazor `Color.Primary` / `Color.Secondary` etc. rather than hard-coded hex values, so both palettes work.
+- Global CSS custom properties in [wwwroot/css/app.css](../../src/Frontend/SilverbridgeWeb.WebUI/wwwroot/css/app.css): `--silverbridge-blue`, `--silverbridge-yellow`, `--silverbridge-ink`, `--silverbridge-content-width` (1440px), `--silverbridge-reading-width` (760px), `--silverbridge-section-space`.
+- Global utility classes in `app.css` include `.page-container`, `.page-section`, `.reading-width`, `.surface-card`, `.brand-accent`, `.media-cover` and `.visually-hidden`.
+
+## Light and dark mode
+
+- The default preference is **System**, which follows `prefers-color-scheme`. Users can pick System, Light or Dark from the app bar menu.
+- The choice is stored in `localStorage` under `silverbridge-theme-preference` ([wwwroot/js/themePreference.js](../../src/Frontend/SilverbridgeWeb.WebUI/wwwroot/js/themePreference.js)). [themeBootstrap.js](../../src/Frontend/SilverbridgeWeb.WebUI/wwwroot/js/themeBootstrap.js) runs in `<head>` before render and sets `data-theme-preference` and `color-scheme` on `<html>`, which avoids a flash of the wrong theme.
+- `ThemePreferenceService` ([Services/Theme](../../src/Frontend/SilverbridgeWeb.WebUI/Services/Theme)) bridges the JS module and Blazor, and raises `SystemThemeChanged` when the OS theme changes. If browser storage or JS interop is unavailable, the selected theme stays in effect for the current page session but isn't restored after a reload.
+- Check every visual change in **both** modes.
+
+## Shared page components
+
+Source: [Components/Shared](../../src/Frontend/SilverbridgeWeb.WebUI/Components/Shared). Every new page should use them.
+
+### `PageHeader`
+
+The page's single `<h1>`, wrapped in `<header aria-labelledby>`.
+
+| Parameter | Type | Notes |
+|---|---|---|
+| `Title` | `string` | **Required** (`EditorRequired`). Rendered as `h1`. |
+| `Eyebrow` | `string?` | Small label above the title. |
+| `Description` | `string?` | Intro paragraph. |
+| `Actions` | `RenderFragment?` | Buttons in a wrapping `MudStack`. |
+
+```razor
+<PageHeader Eyebrow="Follow the teams" Title="Fixtures &amp; results" Description="..." />
+```
+
+### `SectionHeader`
+
+A section heading (`<h2>`) with the same shape.
+
+| Parameter | Type | Notes |
+|---|---|---|
+| `Title` | `string` | **Required**. Rendered as `h2`. |
+| `Description` | `string?` | |
+| `Actions` | `RenderFragment?` | |
+
+### `StatePanel`
+
+Loading, empty, error and success states. It renders an outlined `MudPaper` with an icon, an `h2` title, an optional description and actions, and is announced to assistive technology.
+
+| Parameter | Type | Default |
+|---|---|---|
+| `Title` | `string` | **Required** |
+| `Description` | `string?` | |
+| `Icon` | `string` | `Icons.Material.Outlined.Info` |
+| `IconColor` | `Color` | `Color.Primary` |
+| `Actions` | `RenderFragment?` | |
+| `Role` | `string` | `"status"` (use `"alert"` for errors) |
+| `AriaLive` | `string` | `"polite"` |
+
+Component tests: `SharedHeaderTests`, `StatePanelTests` in [ComponentTests](../../src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests).
+
+## Accessibility and layout rules
+
+- **Exactly one `h1` per page**, normally from `PageHeader`. Section titles are `h2` (`SectionHeader`, `StatePanel`).
+- **Visible keyboard focus.** `app.css` gives `:focus-visible` a 3px yellow outline. Don't remove outlines on interactive elements. The layout has a "Skip to main content" link targeting `#main-content` (`MudMainContent`, `tabindex="-1"`).
+- **Works at 320px wide without horizontal scrolling.** `html` has `min-width: 320px`. `body` uses `overflow-x: hidden` as a safety net, so check that content still fits at 320px rather than relying on clipping. Media (`img`, `video`, `iframe`) is `max-width: 100%`.
+- Respect `prefers-reduced-motion` (`app.css` has a reduced-motion block).
+- Give icon-only buttons an accessible label (`AriaLabel`). Decorative icons use `aria-hidden="true"`.
+
+## Where styles go
+
+- **Page- or component-specific styles:** a scoped `<Component>.razor.css` next to the component, bundled into `SilverbridgeWeb.WebUI.styles.css`.
+- **Global foundations only** (tokens, resets, focus, utilities): [wwwroot/css/app.css](../../src/Frontend/SilverbridgeWeb.WebUI/wwwroot/css/app.css).
+- Load order in [App.razor](../../src/Frontend/SilverbridgeWeb.WebUI/App.razor): MudBlazor CSS → `css/app.css` → scoped styles bundle.
+
+## Dates and times: `ClubTime`
+
+The server renders in UTC (Azure containers run in UTC), so `ToLocalTime()` / `LocalDateTime` would show UTC to users. Always convert through [Services/ClubTime.cs](../../src/Frontend/SilverbridgeWeb.WebUI/Services/ClubTime.cs), which uses the explicit `Europe/Dublin` zone:
+
+| Member | Use |
+|---|---|
+| `ClubTime.ToLocal(DateTime utc)` / `ToLocal(DateTimeOffset)` | Display a UTC value in club time |
+| `ClubTime.ToUtc(DateTime clubLocal)` | Convert form input (club time) to UTC |
+| `ClubTime.ToUtcIso(DateTime clubLocal)` | ISO-8601 UTC string (`yyyy-MM-ddTHH:mm:ssZ`) for API query strings |
+| `ClubTime.Today` | Today's date in club time |
+
+## Checking a UI change
+
+1. `dotnet test --project src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests` (bUnit).
+2. If theme or bootstrap scripts changed, run the Playwright browser tests (see [testing.md](../testing.md)).
+3. View the page at 320px and desktop width, in light and dark mode, using only the keyboard.
