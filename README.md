@@ -99,7 +99,7 @@ The application is a **modular monolith** with a vertical slice architecture ins
 
 ### Frontend design system
 
-The WebUI uses a custom MudBlazor theme based on Silverbridge blue (`#263C9F`) and yellow (`#FCCF02`). Light and dark modes follow the user's system preference by default, with a locally persisted manual override.
+The WebUI uses a custom MudBlazor theme based on Silverbridge blue (`#263C9F`) and yellow (`#FCCF02`). Light and dark modes follow the user's system preference by default, with a locally persisted manual override. If browser storage is unavailable, the selected theme remains in effect for the current page session but cannot be restored after a reload.
 
 - Theme tokens and palettes: `src/Frontend/SilverbridgeWeb.WebUI/Theme/`
 - Shared page patterns: `src/Frontend/SilverbridgeWeb.WebUI/Components/Shared/`

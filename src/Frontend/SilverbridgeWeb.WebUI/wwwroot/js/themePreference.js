@@ -3,31 +3,36 @@ const validPreferences = new Set(["System", "Light", "Dark"]);
 
 let mediaQuery;
 let mediaQueryHandler;
+let currentPreference;
 
 export function initialize(dotNetReference) {
     dispose();
 
+    currentPreference ??= getStoredPreference();
     mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     mediaQueryHandler = event => {
-        applyEffectiveTheme(getStoredPreference(), event.matches);
+        applyEffectiveTheme(currentPreference, event.matches);
         dotNetReference.invokeMethodAsync("OnSystemThemeChanged", event.matches);
     };
     mediaQuery.addEventListener("change", mediaQueryHandler);
 
-    const preference = getStoredPreference();
-    const isDarkMode = getEffectiveDarkMode(preference, mediaQuery.matches);
-    applyEffectiveTheme(preference, mediaQuery.matches);
+    applyEffectiveTheme(currentPreference, mediaQuery.matches);
 
-    return { preference, isDarkMode };
+    return { preference: currentPreference, systemIsDark: mediaQuery.matches };
 }
 
 export function setPreference(preference) {
     const normalizedPreference = validPreferences.has(preference) ? preference : "System";
 
-    if (normalizedPreference === "System") {
-        window.localStorage.removeItem(storageKey);
-    } else {
-        window.localStorage.setItem(storageKey, normalizedPreference);
+    currentPreference = normalizedPreference;
+    try {
+        if (normalizedPreference === "System") {
+            window.localStorage.removeItem(storageKey);
+        } else {
+            window.localStorage.setItem(storageKey, normalizedPreference);
+        }
+    } catch (error) {
+        console.warn("Unable to persist the theme preference", error);
     }
 
     const systemIsDark = mediaQuery?.matches ?? window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -45,8 +50,13 @@ export function dispose() {
 }
 
 function getStoredPreference() {
-    const preference = window.localStorage.getItem(storageKey);
-    return validPreferences.has(preference) ? preference : "System";
+    try {
+        const preference = window.localStorage.getItem(storageKey);
+        return validPreferences.has(preference) ? preference : "System";
+    } catch (error) {
+        console.warn("Unable to read the theme preference", error);
+        return "System";
+    }
 }
 
 function getEffectiveDarkMode(preference, systemIsDark) {

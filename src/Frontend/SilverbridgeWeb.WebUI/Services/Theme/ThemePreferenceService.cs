@@ -2,7 +2,9 @@ using Microsoft.JSInterop;
 
 namespace SilverbridgeWeb.WebUI.Services.Theme;
 
-internal sealed class ThemePreferenceService(IJSRuntime jsRuntime) : IAsyncDisposable
+internal sealed class ThemePreferenceService(
+    IJSRuntime jsRuntime,
+    ILogger<ThemePreferenceService> logger) : IAsyncDisposable
 {
     private const string ModulePath = "./js/themePreference.js";
     private readonly IJSRuntime _jsRuntime = jsRuntime;
@@ -23,11 +25,12 @@ internal sealed class ThemePreferenceService(IJSRuntime jsRuntime) : IAsyncDispo
                 "initialize",
                 _objectReference);
 
-            _systemIsDark = result.IsDarkMode;
-            return ThemePreferenceResolver.Resolve(result.Preference, result.IsDarkMode);
+            _systemIsDark = result.SystemIsDark;
+            return ThemePreferenceResolver.Resolve(result.Preference, _systemIsDark);
         }
         catch (Exception ex) when (IsJSInteropFailure(ex))
         {
+            logger.LogWarning(ex, "Unable to initialize the theme preference using JavaScript");
             return ThemePreferenceResolver.Resolve(preference: null, _systemIsDark);
         }
     }
@@ -41,7 +44,7 @@ internal sealed class ThemePreferenceService(IJSRuntime jsRuntime) : IAsyncDispo
         }
         catch (Exception ex) when (IsJSInteropFailure(ex))
         {
-            // The preference can't be persisted, but the theme can still be applied for this session.
+            logger.LogWarning(ex, "Unable to apply or persist the theme preference using JavaScript");
             return ThemePreferenceResolver.Resolve(preference.ToString(), _systemIsDark).IsDarkMode;
         }
     }
@@ -76,5 +79,5 @@ internal sealed class ThemePreferenceService(IJSRuntime jsRuntime) : IAsyncDispo
     private static bool IsJSInteropFailure(Exception exception) =>
         exception is JSException or JSDisconnectedException or OperationCanceledException;
 
-    private sealed record ThemePreferenceResult(string Preference, bool IsDarkMode);
+    private sealed record ThemePreferenceResult(string Preference, bool SystemIsDark);
 }

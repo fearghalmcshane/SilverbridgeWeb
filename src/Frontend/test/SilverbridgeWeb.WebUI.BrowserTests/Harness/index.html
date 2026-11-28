@@ -22,9 +22,10 @@
     <script type="module">
         import { initialize, setPreference } from "/themePreference.js";
 
-        await initialize({ invokeMethodAsync: () => Promise.resolve() });
+        window.themeInitialization = await initialize({ invokeMethodAsync: () => Promise.resolve() });
         document.querySelector("#use-light").addEventListener("click", () => setPreference("Light"));
         document.querySelector("#use-dark").addEventListener("click", () => setPreference("Dark"));
+        document.querySelector("#use-system").addEventListener("click", () => setPreference("System"));
     </script>
 </head>
 <body>
@@ -36,6 +37,7 @@
             <h1>Club dashboard</h1>
             <button id="use-light" type="button">Light mode</button>
             <button id="use-dark" type="button">Dark mode</button>
+            <button id="use-system" type="button">System mode</button>
         </main>
         <footer>Community, sport and belonging.</footer>
     </div>
