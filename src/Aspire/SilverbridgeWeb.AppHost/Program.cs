@@ -1,4 +1,5 @@
 using Aspire.Hosting.Azure;
+using Aspire.Hosting.Dotnet;
 using Azure.Provisioning.Storage;
 
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
@@ -70,14 +71,14 @@ IResourceBuilder<ParameterResource> foireannSecondaryKey = builder.AddParameter(
 IResourceBuilder<ParameterResource> stripeSecretKey = builder.AddParameter("stripe-secret-key", secret: true);
 IResourceBuilder<ParameterResource> stripeWebhookSigningSecret = builder.AddParameter("stripe-webhook-signing-secret", secret: true);
 
-IResourceBuilder<ProjectResource> migrator = builder.AddProject<Projects.SilverbridgeWeb_Migrator>("silverbridgeweb-migrator")
+IResourceBuilder<DotnetProjectResource> migrator = builder.AddDotnetProject("silverbridgeweb-migrator", "../../Backend/SilverbridgeWeb.Migrator")
     .WithReference(silverbridgeDb)
     .WaitFor(silverbridgeDb)
     .WithEnvironment("Clerk__BackfillOnStartup", (!builder.ExecutionContext.IsPublishMode).ToString())
     .WithEnvironment("Clerk__Authority", clerkAuthority)
     .WithEnvironment("Clerk__ApiKey", clerkApiKey);
 
-IResourceBuilder<ProjectResource> api = builder.AddProject<Projects.SilverbridgeWeb_Api>("silverbridgeweb-api")
+IResourceBuilder<DotnetProjectResource> api = builder.AddDotnetProject("silverbridgeweb-api", "../../Backend/API/SilverbridgeWeb.Api")
     .WithReference(silverbridgeDb)
     .WithReference(newsMedia)
     .WithReference(redis)
@@ -92,7 +93,7 @@ IResourceBuilder<ProjectResource> api = builder.AddProject<Projects.Silverbridge
     .WithEnvironment("Payments__Stripe__WebhookSigningSecret", stripeWebhookSigningSecret)
     .WithHttpHealthCheck("/health");
 
-IResourceBuilder<ProjectResource> webUi = builder.AddProject<Projects.SilverbridgeWeb_WebUI>("silverbridgeweb-webui")
+IResourceBuilder<DotnetProjectResource> webUi = builder.AddDotnetProject("silverbridgeweb-webui", "../../Frontend/SilverbridgeWeb.WebUI")
     .WithExternalHttpEndpoints()
     .WithUrlForEndpoint("https", url => url.DisplayText = "Website (HTTPS)")
     .WithUrlForEndpoint("http", url => url.DisplayText = "Website (HTTP)")

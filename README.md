@@ -6,7 +6,7 @@ The official website for Silverbridge Harps GFC — a GAA club in County Armagh.
 
 | Layer         | Technology                        |
 | ------------- | --------------------------------- |
-| Runtime       | .NET 10                           |
+| Runtime       | .NET 11                           |
 | Backend API   | ASP.NET Core Minimal APIs         |
 | Frontend      | Blazor Interactive Server (MudBlazor UI) |
 | Database      | PostgreSQL (per-module schemas)   |
@@ -17,7 +17,7 @@ The official website for Silverbridge Harps GFC — a GAA club in County Armagh.
 
 ## Prerequisites
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (for local containers via Aspire)
 - A [Clerk](https://clerk.com) account with an application configured
 
@@ -63,17 +63,35 @@ dotnet build --configuration Release
 dotnet test
 
 # Frontend component tests
-dotnet test src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests
+dotnet test --project src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests
 
-# Frontend browser tests
-dotnet test src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests
+# Frontend browser tests (install the matching Chromium after building)
+pwsh src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests/bin/Debug/net11.0/playwright.ps1 install chromium
+dotnet test --project src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests
 
 # Architecture tests only
-dotnet test test/SilverbridgeWeb.ArchitectureTests
+dotnet test --project test/SilverbridgeWeb.ArchitectureTests
 
 # Tests for a specific module
-dotnet test src/Backend/Modules/Users/test/SilverbridgeWeb.Modules.Users.ArchitectureTests
+dotnet test --project src/Backend/Modules/Users/test/SilverbridgeWeb.Modules.Users.ArchitectureTests
 ```
+
+Integration tests require Docker. The Playwright installation path above assumes a Debug build;
+use `Release` instead when running the Release build.
+
+### .NET 11 upgrade verification
+
+The solution targets `net11.0` centrally in `Directory.Build.props`. CI and the production
+workflow use the .NET 11 SDK; `global.json` selects Microsoft Testing Platform but does not
+pin an SDK version. The Aspire AppHost SDK and hosting packages are versioned separately.
+The current AppHost SDK emits `ASPIRE012` because `Aspire.AppHost.Sdk` is obsolete; review
+its migration guidance before removing it. A single-file AppHost would be a separate change.
+
+Before promoting an upgrade, run the Release build, the non-browser tests (including the
+Docker-backed integration tests), and the Playwright browser tests. Review the mixed EF Core
+and Aspire package versions in `Directory.Packages.props` and verify migration and deployment
+behavior in an appropriate environment; a successful build alone does not establish runtime
+or deployment compatibility.
 
 ## Architecture
 
@@ -81,7 +99,7 @@ The application is a **modular monolith** with a vertical slice architecture ins
 
 ### Frontend design system
 
-The WebUI uses a custom MudBlazor theme based on Silverbridge blue (`#263C9F`) and yellow (`#FCCF02`). Light and dark modes follow the user's system preference by default, with a locally persisted manual override.
+The WebUI uses a custom MudBlazor theme based on Silverbridge blue (`#263C9F`) and yellow (`#FCCF02`). Light and dark modes follow the user's system preference by default, with a locally persisted manual override. If browser storage is unavailable, the selected theme remains in effect for the current page session but cannot be restored after a reload.
 
 - Theme tokens and palettes: `src/Frontend/SilverbridgeWeb.WebUI/Theme/`
 - Shared page patterns: `src/Frontend/SilverbridgeWeb.WebUI/Components/Shared/`

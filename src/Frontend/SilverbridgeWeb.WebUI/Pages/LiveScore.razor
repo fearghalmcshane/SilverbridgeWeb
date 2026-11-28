@@ -92,8 +92,26 @@
 
     private async Task ShareAsync()
     {
-        _shareModule ??= await JSRuntime.InvokeAsync<IJSObjectReference>("import", ShareModulePath);
-        string result = await _shareModule.InvokeAsync<string>("share", "Silverbridge Harps live score", Navigation.Uri);
+        try
+        {
+            _shareModule ??= await JSRuntime.InvokeAsync<IJSObjectReference>("import", ShareModulePath);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Sharing isn't available in this browser. Copy the address bar link instead.", Severity.Info);
+            return;
+        }
+        
+        string result;
+        
+        try
+        {
+            result = await _shareModule.InvokeAsync<string>("share", "Silverbridge Harps live score", Navigation.Uri);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            result = "unsupported";
+        }
 
         switch (result)
         {

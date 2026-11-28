@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Website for Silverbridge Harps GFC (GAA club): .NET 10 modular monolith API + Blazor Interactive Server WebUI (MudBlazor), PostgreSQL, Redis, Azure Blob storage, Clerk auth, orchestrated and deployed (Azure Container Apps) with .NET Aspire. `README.md` is the authoritative long-form reference, including the detailed Team Tally webhook / Matches / News match-report contract.
+Website for Silverbridge Harps GFC (GAA club): .NET 11 modular monolith API + Blazor Interactive Server WebUI (MudBlazor), PostgreSQL, Redis, Azure Blob storage, Clerk auth, orchestrated and deployed (Azure Container Apps) with .NET Aspire. `README.md` is the authoritative long-form reference, including the detailed Team Tally webhook / Matches / News match-report contract.
 
 ## Commands
 
@@ -10,15 +10,15 @@ Website for Silverbridge Harps GFC (GAA club): .NET 10 modular monolith API + Bl
 dotnet build                                   # warnings are errors (see below)
 dotnet run --project src/Aspire/SilverbridgeWeb.AppHost   # full local stack (needs Docker); pgAdmin on :5050
 dotnet test --filter-not-namespace "SilverbridgeWeb.WebUI.BrowserTests*" --ignore-exit-code 8   # what CI runs first
-dotnet test test/SilverbridgeWeb.ArchitectureTests        # global layer/module-isolation rules
-dotnet test src/Backend/Modules/<Module>/test/SilverbridgeWeb.Modules.<Module>.<Unit|Integration|Architecture>Tests
-dotnet test <project> --filter-class "*SomeTestClass"   # single class (--filter-method for a test)
+dotnet test --project test/SilverbridgeWeb.ArchitectureTests        # global layer/module-isolation rules
+dotnet test --project src/Backend/Modules/<Module>/test/SilverbridgeWeb.Modules.<Module>.<Unit|Integration|Architecture>Tests
+dotnet test --project <project> --filter-class "*SomeTestClass"   # single class (--filter-method for a test)
 ```
 
-- `global.json` opts `dotnet test` into Microsoft Testing Platform mode (required by xunit.v3 4.x on the .NET 10 SDK), so use xUnit's MTP filter options (`--filter-class`, `--filter-not-namespace`, ...) rather than VSTest `--filter` expressions. Exit code 8 means a project ran zero tests.
+- `global.json` opts `dotnet test` into Microsoft Testing Platform mode and does not pin the SDK. Use xUnit's MTP filter options (`--filter-class`, `--filter-not-namespace`, ...) rather than VSTest `--filter` expressions. Exit code 8 means a project ran zero tests.
 
 - Integration tests (Matches, News, Payments) use Testcontainers PostgreSQL — Docker must be running.
-- Browser tests (`src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests`) use Playwright; install Chromium once via `bin/<Config>/net10.0/playwright.ps1 install chromium` after building.
+- Browser tests (`src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests`) use Playwright; install Chromium once via `bin/<Config>/net11.0/playwright.ps1 install chromium` after building.
 - Component tests use bUnit (`src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests`).
 - The Aspire CLI is also available (`aspire start`, `aspire describe`, `aspire logs <resource>`, `aspire otel logs`); `.mcp.json` registers the Aspire MCP server and `.github/skills/aspire/SKILL.md` documents the workflow.
 - Local secrets are AppHost parameters (user secrets as `Parameters:<name>`), e.g. `clerk-authority`, `clerk-api-key`, `clerk-webhook-signing-secret`, `team-tally-webhook-signing-secret`, `clerk-client-id/secret`, `foireann-primary/secondary-api-key`, `stripe-secret-key`, `stripe-webhook-signing-secret`. Never put secrets in `modules.*.json`.
