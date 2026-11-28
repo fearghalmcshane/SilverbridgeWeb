@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-ASP.NET Core modular monolith application using .NET 10, deployed to Azure Container Apps via .NET Aspire. The backend API uses a vertical slice architecture within modules, with a Blazor WebUI frontend.
+ASP.NET Core modular monolith application using .NET 11, deployed to Azure Container Apps via .NET Aspire. The backend API uses a vertical slice architecture within modules, with a Blazor WebUI frontend.
 
 ## Build, Test, and Lint Commands
 
@@ -17,10 +17,10 @@ dotnet build --configuration Release
 dotnet test
 
 # Run tests in specific module
-dotnet test src/Backend/Modules/Users/test/SilverbridgeWeb.Modules.Users.ArchitectureTests
+dotnet test --project src/Backend/Modules/Users/test/SilverbridgeWeb.Modules.Users.ArchitectureTests
 
 # Run architecture tests only
-dotnet test test/SilverbridgeWeb.ArchitectureTests
+dotnet test --project test/SilverbridgeWeb.ArchitectureTests
 
 # Run with Aspire (local development)
 dotnet run --project src/Aspire/SilverbridgeWeb.AppHost
@@ -270,12 +270,7 @@ Uses **Central Package Management** (`Directory.Packages.props`):
 - Projects reference packages without version attributes
 - Update versions in one place for all projects
 
-Key packages:
-
-- **Aspire** 13.6.1
-- **FluentValidation** 12.1.1
-- **EF Core** 10.0.12
-- **MudBlazor** 9.11.0 (frontend)
+Check `Directory.Packages.props` for the current Aspire, FluentValidation, EF Core, and MudBlazor versions. The Aspire AppHost SDK version is specified separately in its project file.
 
 ## Development Workflow
 

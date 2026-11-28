@@ -3,6 +3,14 @@
 
 <section class="live-scoreboard" aria-label="@AriaLabel">
     <div class="live-scoreboard__host" @ref="_host"></div>
+
+    @if (_loadFailed)
+    {
+        <StatePanel Icon="@Icons.Material.Outlined.ErrorOutline"
+                    IconColor="Color.Warning"
+                    Title="The scoreboard couldn't be loaded"
+                    Description="Please refresh the page to try again." />
+    }
 </section>
 
 @code {
@@ -10,6 +18,7 @@
 
     private ElementReference _host;
     private IJSObjectReference? _module;
+    private bool _loadFailed;
 
     [Parameter, EditorRequired]
     public string BoardId { get; set; } = string.Empty;
@@ -24,8 +33,20 @@
             return;
         }
 
-        _module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
-        await _module.InvokeVoidAsync("initialize", _host, BoardId);
+        try
+        {
+            _module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            await _module.InvokeVoidAsync("initialize", _host, BoardId);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit has gone, so there is nothing left to render.
+        }
+        catch (Exception ex) when (ex is JSException or OperationCanceledException)
+        {
+            _loadFailed = true;
+            StateHasChanged();
+        }
     }
 
     public async ValueTask DisposeAsync()

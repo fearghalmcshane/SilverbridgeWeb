@@ -8,29 +8,48 @@ internal sealed class ThemePreferenceService(IJSRuntime jsRuntime) : IAsyncDispo
     private readonly IJSRuntime _jsRuntime = jsRuntime;
     private IJSObjectReference? _module;
     private DotNetObjectReference<ThemePreferenceService>? _objectReference;
+    private bool _systemIsDark;
 
     internal event EventHandler<SystemThemeChangedEventArgs>? SystemThemeChanged;
 
     internal async Task<ThemePreferenceState> InitializeAsync()
     {
-        IJSObjectReference module = await GetModuleAsync();
         _objectReference ??= DotNetObjectReference.Create(this);
-        ThemePreferenceResult result = await module.InvokeAsync<ThemePreferenceResult>(
-            "initialize",
-            _objectReference);
 
-        return ThemePreferenceResolver.Resolve(result.Preference, result.IsDarkMode);
+        try
+        {
+            _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            ThemePreferenceResult result = await _module.InvokeAsync<ThemePreferenceResult>(
+                "initialize",
+                _objectReference);
+
+            _systemIsDark = result.IsDarkMode;
+            return ThemePreferenceResolver.Resolve(result.Preference, result.IsDarkMode);
+        }
+        catch (Exception ex) when (IsJSInteropFailure(ex))
+        {
+            return ThemePreferenceResolver.Resolve(preference: null, _systemIsDark);
+        }
     }
 
     internal async Task<bool> SetPreferenceAsync(ThemePreference preference)
     {
-        IJSObjectReference module = await GetModuleAsync();
-        return await module.InvokeAsync<bool>("setPreference", preference.ToString());
+        try
+        {
+            _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            return await _module.InvokeAsync<bool>("setPreference", preference.ToString());
+        }
+        catch (Exception ex) when (IsJSInteropFailure(ex))
+        {
+            // The preference can't be persisted, but the theme can still be applied for this session.
+            return ThemePreferenceResolver.Resolve(preference.ToString(), _systemIsDark).IsDarkMode;
+        }
     }
 
     [JSInvokable]
     public Task OnSystemThemeChanged(bool isDarkMode)
     {
+        _systemIsDark = isDarkMode;
         SystemThemeChanged?.Invoke(this, new(isDarkMode));
         return Task.CompletedTask;
     }
@@ -54,11 +73,8 @@ internal sealed class ThemePreferenceService(IJSRuntime jsRuntime) : IAsyncDispo
         GC.SuppressFinalize(this);
     }
 
-    private async Task<IJSObjectReference> GetModuleAsync()
-    {
-        _module ??= await _jsRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
-        return _module;
-    }
+    private static bool IsJSInteropFailure(Exception exception) =>
+        exception is JSException or JSDisconnectedException or OperationCanceledException;
 
     private sealed record ThemePreferenceResult(string Preference, bool IsDarkMode);
 }
