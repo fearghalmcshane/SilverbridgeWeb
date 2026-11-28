@@ -1,0 +1,42 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Silverbridge Harps GFC",
+  "classifications": [ "SilverbridgeWeb", "Backend", "Module" ],
+  "identity": "SilverbridgeWeb.Templates.Module",
+  "name": "SilverbridgeWeb backend module",
+  "description": "A SilverbridgeWeb modular-monolith backend module (Domain, Application, Infrastructure, Presentation, IntegrationEvents, ArchitectureTests) with outbox/inbox plumbing and a minimal sample feature.",
+  "shortName": "sbw-module",
+  "sourceName": "ModuleTemplate",
+  "preferNameDirectory": false,
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "symbols": {
+    "moduleNameLower": {
+      "type": "generated",
+      "generator": "casing",
+      "description": "Lower-case module name used for the PostgreSQL schema, configuration file names, permission codes and route prefixes.",
+      "parameters": {
+        "source": "name",
+        "toLower": true
+      },
+      "replaces": "moduletemplate",
+      "fileRename": "moduletemplate"
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "exclude": [
+            "README.md",
+            ".template.config/**",
+            "**/bin/**",
+            "**/obj/**"
+          ]
+        }
+      ]
+    }
+  ]
+}
