@@ -3,6 +3,8 @@
   <ItemGroup>
     <PackageReference Include="Markdig" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
+    <!-- Lifts the vulnerable transitive Microsoft.Bcl.Cryptography (see Directory.Packages.props). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="MudBlazor" />
     <PackageReference Include="QRCoder" />
   </ItemGroup>
