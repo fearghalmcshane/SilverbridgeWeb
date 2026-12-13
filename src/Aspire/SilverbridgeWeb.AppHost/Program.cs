@@ -1,55 +1,99 @@
 using Aspire.Hosting.Azure;
+using Aspire.Hosting.Docker.Resources.ComposeNodes;
 using Aspire.Hosting.Dotnet;
 using Azure.Provisioning.Storage;
 
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
 
-IResourceBuilder<AzurePostgresFlexibleServerResource> postgres = builder.AddAzurePostgresFlexibleServer("postgres")
-    .RunAsContainer(options =>
-    {
-        options.WithDataVolume();
-        options.WithPgAdmin(pgadmin =>
+// Where `aspire publish`/`aspire deploy` targets. "aca" (the default) provisions Azure Container Apps, Azure PostgreSQL
+// and Azure Storage. "compose" writes a Docker Compose file for Dokploy on a VPS: PostgreSQL and blob storage are then
+// supplied as connection strings, and Traefik (managed by Dokploy) terminates TLS in front of the WebUI.
+// Run mode (local development) is the same for both.
+bool publishToCompose = builder.ExecutionContext.IsPublishMode
+    && string.Equals(builder.Configuration["DeployTarget"], "compose", StringComparison.OrdinalIgnoreCase);
+
+IResourceBuilder<IResourceWithConnectionString> silverbridgeDb;
+IResourceBuilder<IResourceWithConnectionString> newsMedia;
+
+if (publishToCompose)
+{
+    const string dokployNetwork = "dokploy-network";
+
+    builder.AddDockerComposeEnvironment("silverbridgeweb")
+        .ConfigureComposeFile(file =>
         {
-            pgadmin.WithHostPort(5050);
+            // Dokploy's shared network: the migrator and API reach the Dokploy-managed PostgreSQL on it. Dokploy attaches
+            // the WebUI itself when a domain is added to it, together with the Traefik labels.
+            file.Networks[dokployNetwork] = new Network { Name = dokployNetwork, External = true };
+            file.Services["silverbridgeweb-migrator"].Networks.Add(dokployNetwork);
+            file.Services["silverbridgeweb-api"].Networks.Add(dokployNetwork);
+
+            // The dashboard is reached through a Dokploy domain (it asks for the login token from its logs), never a
+            // host port, which would bypass the host firewall.
+            file.Services["silverbridgeweb-dashboard"].Ports.Clear();
+
+            // Come back after a VPS reboot or crash. The migrator keeps its explicit "no".
+            foreach (Service service in file.Services.Values)
+            {
+                service.Restart ??= "unless-stopped";
+            }
         });
-    });
 
-IResourceBuilder<AzurePostgresFlexibleServerDatabaseResource> silverbridgeDb = postgres.AddDatabase("silverbridgeDb");
-
-if (builder.ExecutionContext.IsPublishMode)
-{
-    IResourceBuilder<ParameterResource> postgresUser = builder.AddParameter("PostgresUser", value: "postgres");
-    IResourceBuilder<ParameterResource> postgresPassword = builder.AddParameter("PostgresPassword", secret: true);
-    postgres.WithPasswordAuthentication(postgresUser, postgresPassword);
+    // Dokploy owns the database (scheduled backups) and the news media stays in an Azure storage account, so both
+    // arrive as connection strings. newsMedia must name its container, e.g. "...;EndpointSuffix=core.windows.net;ContainerName=news-media".
+    silverbridgeDb = builder.AddConnectionString("silverbridgeDb");
+    newsMedia = builder.AddConnectionString("newsMedia");
 }
-
-IResourceBuilder<AzureStorageResource> storage = builder.AddAzureStorage("storage");
-
-if (!builder.ExecutionContext.IsPublishMode)
+else
 {
-    storage.RunAsEmulator(emulator =>
+    IResourceBuilder<AzurePostgresFlexibleServerResource> postgres = builder.AddAzurePostgresFlexibleServer("postgres")
+        .RunAsContainer(options =>
+        {
+            options.WithDataVolume();
+            options.WithPgAdmin(pgadmin =>
+            {
+                pgadmin.WithHostPort(5050);
+            });
+        });
+
+    silverbridgeDb = postgres.AddDatabase("silverbridgeDb");
+
+    if (builder.ExecutionContext.IsPublishMode)
     {
-        emulator.WithDataVolume();
-        emulator.WithBlobPort(10000);
+        IResourceBuilder<ParameterResource> postgresUser = builder.AddParameter("PostgresUser", value: "postgres");
+        IResourceBuilder<ParameterResource> postgresPassword = builder.AddParameter("PostgresPassword", secret: true);
+        postgres.WithPasswordAuthentication(postgresUser, postgresPassword);
+    }
+
+    IResourceBuilder<AzureStorageResource> storage = builder.AddAzureStorage("storage");
+
+    if (!builder.ExecutionContext.IsPublishMode)
+    {
+        storage.RunAsEmulator(emulator =>
+        {
+            emulator.WithDataVolume();
+            emulator.WithBlobPort(10000);
+        });
+    }
+
+    newsMedia = storage.AddBlobContainer("newsMedia", "news-media");
+
+    // News media is embedded in pages by URL, so browsers fetch it anonymously. Granting this in Bicep keeps the
+    // app identity (Storage Blob Data Contributor) free of container-ACL rights, which it cannot be granted anyway.
+    storage.ConfigureInfrastructure(infrastructure =>
+    {
+        StorageAccount account = infrastructure.GetProvisionableResources().OfType<StorageAccount>().Single();
+        account.AllowBlobPublicAccess = true;
+
+        // Blob (not Container) level: anonymous read of individual blobs, no container listing.
+        BlobContainer mediaContainer = infrastructure.GetProvisionableResources().OfType<BlobContainer>().Single();
+        mediaContainer.PublicAccess = StoragePublicAccessType.Blob;
     });
 }
 
-IResourceBuilder<AzureBlobStorageContainerResource> newsMedia = storage.AddBlobContainer("newsMedia", "news-media");
-
-// News media is embedded in pages by URL, so browsers fetch it anonymously. Granting this in Bicep keeps the
-// app identity (Storage Blob Data Contributor) free of container-ACL rights, which it cannot be granted anyway.
-storage.ConfigureInfrastructure(infrastructure =>
-{
-    StorageAccount account = infrastructure.GetProvisionableResources().OfType<StorageAccount>().Single();
-    account.AllowBlobPublicAccess = true;
-
-    // Blob (not Container) level: anonymous read of individual blobs, no container listing.
-    BlobContainer mediaContainer = infrastructure.GetProvisionableResources().OfType<BlobContainer>().Single();
-    mediaContainer.PublicAccess = StoragePublicAccessType.Blob;
-});
-
+// A fixed volume name when publishing keeps the same volume across deploys (the default name hashes the AppHost path).
 IResourceBuilder<RedisResource> redis = builder.AddRedis("redis")
-    .WithDataVolume();
+    .WithDataVolume(publishToCompose ? "redis-data" : null);
 
 IResourceBuilder<ParameterResource> clerkAuthority = builder.AddParameter("clerk-authority");
 IResourceBuilder<ParameterResource> clerkApiKey = builder.AddParameter("clerk-api-key", secret: true);
@@ -61,9 +105,6 @@ IResourceBuilder<ParameterResource> clerkClientSecret = builder.AddParameter("cl
 IResourceBuilder<ParameterResource> webUiCustomDomain = builder.AddParameter(
     "webui-custom-domain",
     value: "silverbridgeharps.club");
-IResourceBuilder<ParameterResource> webUiCustomDomainCertificate = builder.AddParameter(
-    "webui-custom-domain-certificate",
-    value: "silverbridgeharps.club-silverbr-260913213917");
 
 IResourceBuilder<ParameterResource> foireannPrimaryKey = builder.AddParameter("foireann-primary-api-key", secret: true);
 IResourceBuilder<ParameterResource> foireannSecondaryKey = builder.AddParameter("foireann-secondary-api-key", secret: true);
@@ -73,8 +114,6 @@ IResourceBuilder<ParameterResource> stripeWebhookSigningSecret = builder.AddPara
 
 IResourceBuilder<DotnetProjectResource> migrator = builder.AddDotnetProject("silverbridgeweb-migrator", "../../Backend/SilverbridgeWeb.Migrator")
     .WithReference(silverbridgeDb)
-    .WaitFor(silverbridgeDb)
-    .WithEnvironment("Clerk__BackfillOnStartup", (!builder.ExecutionContext.IsPublishMode).ToString())
     .WithEnvironment("Clerk__Authority", clerkAuthority)
     .WithEnvironment("Clerk__ApiKey", clerkApiKey);
 
@@ -100,13 +139,55 @@ IResourceBuilder<DotnetProjectResource> webUi = builder.AddDotnetProject("silver
     .WithHttpHealthCheck("/health")
     .WithReference(api)
     .WaitFor(api)
+    // Data protection keys live in Redis so sign-in cookies survive redeploys and restarts.
+    .WithReference(redis)
+    .WaitFor(redis)
     .WithEnvironment("Clerk__Authority", clerkAuthority)
     .WithEnvironment("Clerk__ClientId", clerkClientId)
-    .WithEnvironment("Clerk__ClientSecret", clerkClientSecret)
-    .PublishAsAzureContainerApp((_, app) =>
+    .WithEnvironment("Clerk__ClientSecret", clerkClientSecret);
+
+if (publishToCompose)
+{
+    // "true" on the dev site: shows the test-site banner and asks search engines not to index it.
+    IResourceBuilder<ParameterResource> testSite = builder.AddParameter("test-site", value: "false");
+    // "true" on the dev site to import existing Clerk users into the empty database on each deploy.
+    IResourceBuilder<ParameterResource> clerkBackfill = builder.AddParameter("clerk-backfill-on-startup", value: "false");
+
+    migrator
+        .WithEnvironment("Clerk__BackfillOnStartup", clerkBackfill)
+        // Run once per deploy. Restarting it would re-run migrations in a loop (as happened on Container Apps).
+        .PublishAsDockerComposeService((_, service) => service.Restart = "no");
+
+    // Traefik (Dokploy) terminates TLS and forwards X-Forwarded-Proto/For. Without this the apps think requests are
+    // plain HTTP and build http:// redirect URIs for Clerk and Stripe.
+    api.WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true");
+
+    webUi
+        .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")
+        .WithEnvironment("Site__IsTestSite", testSite)
+        // Dokploy routes the domain to the container through Traefik on its own network, so nothing is published
+        // on the host. Publishing a port would also bypass the host firewall.
+        .PublishAsDockerComposeService((_, service) => service.Ports.Clear());
+}
+else
+{
+    migrator
+        .WaitFor(silverbridgeDb)
+        .WithEnvironment("Clerk__BackfillOnStartup", (!builder.ExecutionContext.IsPublishMode).ToString());
+
+    IResourceBuilder<ParameterResource> webUiCustomDomainCertificate = builder.AddParameter(
+        "webui-custom-domain-certificate",
+        value: "silverbridgeharps.club-silverbr-260913213917");
+
+    webUi.PublishAsAzureContainerApp((_, app) =>
     {
         app.ConfigureCustomDomain(webUiCustomDomain, webUiCustomDomainCertificate);
     });
+
+    string acaEnvironmentName = Environment.GetEnvironmentVariable("ACA_ENVIRONMENT_NAME") ?? "silverbridgeweb-env";
+
+    builder.AddAzureContainerAppEnvironment(acaEnvironmentName);
+}
 
 // Stripe sends payers back to the website, so the API needs its public address: the custom domain once deployed.
 if (builder.ExecutionContext.IsPublishMode)
@@ -117,9 +198,5 @@ else
 {
     api.WithEnvironment("Payments__PublicBaseUrl", webUi.GetEndpoint("https"));
 }
-
-string acaEnvironmentName = Environment.GetEnvironmentVariable("ACA_ENVIRONMENT_NAME") ?? "silverbridgeweb-env";
-
-builder.AddAzureContainerAppEnvironment(acaEnvironmentName);
 
 await builder.Build().RunAsync().ConfigureAwait(false);

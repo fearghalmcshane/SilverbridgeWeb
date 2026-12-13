@@ -15,11 +15,13 @@ These rules add to the root [AGENTS.md](../../AGENTS.md). Use the `aspire` skill
 
 **Parameters** (set locally as AppHost user secrets `Parameters:<name>`): `clerk-authority`, `clerk-api-key`, `clerk-webhook-signing-secret`, `team-tally-webhook-signing-secret`, `clerk-client-id`, `clerk-client-secret`, `foireann-primary-api-key`, `foireann-secondary-api-key`, `stripe-secret-key`, `stripe-webhook-signing-secret`. `PostgresPassword` is needed in publish mode only.
 
+**Deploy targets** (`DeployTarget` setting, read in publish mode only): unset/`aca` provisions Azure Container Apps (current production). `compose` generates a Docker Compose file for Dokploy: PostgreSQL (`silverbridgeDb`) and blob storage (`newsMedia`) become connection-string parameters, and it adds the parameters `test-site` and `clerk-backfill-on-startup`, forwarded headers, `dokploy-network`, restart policies and `restart: "no"` for the migrator. See [docs/deployment.md](../../docs/deployment.md).
+
 ## Rules
 
 - **New secrets:** add `builder.AddParameter("<kebab-name>", secret: true)` and pass it with `.WithEnvironment("Section__Key", param)` to the resource that needs it. Document it in the README "Required Parameters" table. Never hard-code secrets or put them in JSON config.
 - **New databases or blob containers:** reference them from the consuming project (`.WithReference(...)`). The connection string name must match what the consumer reads (e.g. `silverbridgeDb`, `newsMedia`).
-- **Publish vs run:** branch on `builder.ExecutionContext.IsPublishMode`. Production deploys via `aspire deploy` on pushes to `main` (`.github/workflows/deploy-production.yml`), so publish-mode changes affect production infrastructure. Call these out in the PR.
+- **Publish vs run:** branch on `builder.ExecutionContext.IsPublishMode`, and on `publishToCompose` for Dokploy-only settings. Pushes to `main` deploy both the dev site (compose, `deploy-dev.yml`) and, until the cutover, production on Azure (`aspire deploy`, `deploy-production.yml`), so publish-mode changes affect both. Call these out in the PR. A new parameter in compose mode also needs a value in `.github/workflows/deploy-dokploy.yml`; the workflow fails if the compose file expects a variable it doesn't set.
 - **ServiceDefaults** (`SilverbridgeWeb.ServiceDefaults`) adds OpenTelemetry, health checks (`/health`), service discovery, and the standard HTTP resilience handler to **every** `HttpClient`. Clients opt out individually.
 - **Fixed host ports:** 5050 and 10000 are fixed, so only one AppHost can run per machine at a time (relevant for parallel worktrees).
 

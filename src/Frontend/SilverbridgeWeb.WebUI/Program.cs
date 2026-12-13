@@ -1,6 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.StackExchangeRedis;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
@@ -12,8 +15,10 @@ using SilverbridgeWeb.WebUI.Authentication;
 using SilverbridgeWeb.WebUI.Services.ApiClients;
 using SilverbridgeWeb.WebUI.Services.Documents;
 using SilverbridgeWeb.WebUI.Services.ScoreConnect;
+using SilverbridgeWeb.WebUI.Services.Site;
 using SilverbridgeWeb.WebUI.Services.Theme;
 using SilverbridgeWeb.WebUI.Services.Webhooks;
+using StackExchange.Redis;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -26,6 +31,19 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddMudServices();
 builder.Services.AddScoped<ThemePreferenceService>();
+builder.Services.AddSiteOptions(builder.Configuration);
+
+// Keep data protection keys (sign-in cookies, antiforgery) in Redis so a redeploy or restart does not sign everyone
+// out. Without a Redis connection string (e.g. in tests) ASP.NET Core keeps its default per-machine key ring.
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("redis")))
+{
+    builder.AddRedisClient("redis");
+    builder.Services.AddDataProtection()
+        .SetApplicationName("SilverbridgeWeb.WebUI");
+    builder.Services.AddOptions<KeyManagementOptions>()
+        .Configure<IConnectionMultiplexer>((options, redis) =>
+            options.XmlRepository = new RedisXmlRepository(() => redis.GetDatabase(), "SilverbridgeWeb:WebUI:DataProtection-Keys"));
+}
 
 builder.Services.AddHttpContextAccessor()
     .AddTransient<AuthorizationHandler>();
@@ -146,6 +164,7 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseAntiforgery();
 app.UseNoIndexForClubDocuments();
+app.UseTestSiteNoIndex();
 
 app.MapStaticAssets();
 
