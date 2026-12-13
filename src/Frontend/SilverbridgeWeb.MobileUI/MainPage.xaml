@@ -1,0 +1,11 @@
+﻿<ContentPage xmlns:local="clr-namespace:SilverbridgeWeb.MobileUI"
+             xmlns:components="clr-namespace:SilverbridgeWeb.MobileUI.Components"
+             x:Class="SilverbridgeWeb.MobileUI.MainPage">
+
+    <BlazorWebView x:Name="blazorWebView" HostPage="wwwroot/index.html">
+        <BlazorWebView.RootComponents>
+            <RootComponent Selector="#app" ComponentType="{x:Type components:Routes}" />
+        </BlazorWebView.RootComponents>
+    </BlazorWebView>
+
+</ContentPage>

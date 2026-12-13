@@ -1,0 +1,14 @@
+# Build outputs
+bin/
+obj/
+
+# User-specific files
+.vs/
+*.user
+*.suo
+
+# OS-generated files
+.DS_Store
+
+# Local public HTTPS development certificate (never export its private key).
+Platforms/Android/aspnet-dev-cert.cer

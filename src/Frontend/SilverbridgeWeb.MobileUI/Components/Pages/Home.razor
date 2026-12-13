@@ -1,0 +1,594 @@
+@page "/"
+@implements IDisposable
+@using System.Globalization
+@using System.Net
+@using System.Text.Json
+@using Microsoft.Extensions.Logging
+@using SilverbridgeWeb.MobileUI.Services
+@inject PublicApiClient PublicApiClient
+@inject ClerkOidcService ClerkOidcService
+@inject MobileNavigation MobileNavigation
+@inject IJSRuntime JavaScript
+@inject ILogger<Home> Logger
+
+<PageTitle>Silverbridge Harps</PageTitle>
+
+@if (_selectedSlug is not null)
+{
+    <main class="detail-page">
+        <header class="detail-bar">
+            <button type="button" class="button" @onclick="ShowList">← Back to news</button>
+            <span class="detail-brand">THE HARPS</span>
+        </header>
+        @if (_isLoadingArticle)
+        {
+            <div class="notice" role="status">Loading article...</div>
+        }
+        else if (_articleError is not null)
+        {
+            <div class="notice" role="alert">
+                <h1>Article unavailable</h1>
+                <p>@_articleError</p>
+                <button type="button" class="button" @onclick="RetryArticleAsync">Try again</button>
+            </div>
+        }
+        else if (_article is not null)
+        {
+            <article class="detail-content">
+                <p class="eyebrow">@_article.CategoryName</p>
+                <h1>@_article.Title</h1>
+                <p class="article-summary">@_article.Summary</p>
+                <p class="meta">By @_article.AuthorFirstName @_article.AuthorLastName
+                    @if (_article.PublishedAtUtc is not null)
+                    {
+                        <span> · @FormatDate(_article.PublishedAtUtc)</span>
+                    }
+                </p>
+                <span class="gold-rule" aria-hidden="true"></span>
+                @if (_article.MatchReport is { } match)
+                {
+                    <section class="scoreboard" aria-label="Match score">
+                        <p>MATCH REPORT</p>
+                        <strong>@match.HomeTeam</strong>
+                        <span class="score">@match.HomeGoals-@match.HomePoints.ToString("D2", CultureInfo.InvariantCulture) : @match.AwayGoals-@match.AwayPoints.ToString("D2", CultureInfo.InvariantCulture)</span>
+                        <strong>@match.AwayTeam</strong>
+                        <p>@MatchDetails(match)</p>
+                    </section>
+                }
+                @if (_orderedMedia.Count > 0 && !IsVideo(_orderedMedia[0]))
+                {
+                    <NewsImage Url="@_orderedMedia[0].BlobUrl" Alt="@(_orderedMedia[0].AltText ?? "Article photograph")" Class="news-image--hero" />
+                }
+                <p class="article-body">@_article.Content</p>
+                @for (int index = 0; index < _orderedMedia.Count; index++)
+                {
+                    NewsArticleMedia media = _orderedMedia[index];
+                    @if (IsVideo(media))
+                    {
+                        <button type="button" class="button" @onclick="() => OpenVideoAsync(media.BlobUrl)">
+                            @(string.IsNullOrWhiteSpace(media.AltText) ? "Watch article video (opens browser)" : media.AltText)
+                        </button>
+                    }
+                    else if (index > 0)
+                    {
+                        <figure>
+                            <NewsImage Url="@media.BlobUrl" Alt="@(media.AltText ?? "Article photograph")" Class="news-image--hero" />
+                            @if (!string.IsNullOrWhiteSpace(media.AltText))
+                            {
+                                <figcaption class="meta">@media.AltText</figcaption>
+                            }
+                        </figure>
+                    }
+                }
+                @if (_mediaError is not null)
+                {
+                    <p class="error" role="alert">@_mediaError</p>
+                }
+                <p class="detail-footer">Silverbridge Harps · From our club, for our community.</p>
+            </article>
+        }
+    </main>
+}
+else
+{
+    <header class="brand">
+        <span class="brand-eyebrow">SILVERBRIDGE</span>
+        <span class="brand-title">HARPS</span>
+        <span class="brand-caption">OUR CLUB. OUR COMMUNITY.</span>
+    </header>
+    <nav class="tabs" aria-label="Main navigation">
+        <button type="button" class="@TabClass(false)" aria-current="@(!_showAccount ? "page" : null)" @onclick="ShowNews">Club news</button>
+        <button type="button" class="@TabClass(true)" aria-current="@(_showAccount ? "page" : null)" @onclick="ShowAccount">Account</button>
+    </nav>
+
+    <main class="page-content">
+        @if (_showAccount)
+        {
+            <h1>Your account</h1>
+            <p>These controls are for comparing the MAUI authentication spike. Sign in uses a public OAuth client with PKCE.</p>
+            <label for="api-base-url">Development API base URL</label>
+            <input id="api-base-url" type="url" @bind="_draftApiBaseUrl" placeholder="https://api.example.test/" autocomplete="url" />
+            <button type="button" class="button" @onclick="ApplyApiUrlAsync">Apply URL and load news</button>
+
+            <h2>Clerk OIDC check</h2>
+            <label for="clerk-authority">Clerk OIDC authority URL</label>
+            <input id="clerk-authority" type="url" @bind="_clerkAuthorityUrl" />
+            <label for="clerk-client-id">OAuth client ID</label>
+            <input id="clerk-client-id" @bind="_clerkClientId" autocomplete="off" />
+            <label for="clerk-redirect-uri">Redirect URI</label>
+            <input id="clerk-redirect-uri" @bind="_clerkRedirectUri" />
+            <p>Register silverbridge-maui-spike://callback in a public OAuth client with PKCE.</p>
+            <button type="button" class="button" @onclick="SignInAndCheckApiAsync" disabled="@_isSigningIn">Sign in and call permissions API</button>
+            @if (_signInStatus is not null)
+            {
+                <p role="status">@_signInStatus</p>
+            }
+            @if (_permissionResult is not null)
+            {
+                <p role="status">@_permissionResult</p>
+            }
+            @if (_accountError is not null)
+            {
+                <p class="error" role="alert">@_accountError</p>
+            }
+        }
+        else
+        {
+            <div class="intro">
+                <p class="eyebrow">FROM AROUND THE CLUB</p>
+                <h1>Club news</h1>
+                <p>The stories, people and match days that bring us together.</p>
+                <span class="gold-rule" aria-hidden="true"></span>
+            </div>
+            <button type="button" class="refresh-button" @onclick="RefreshAsync" disabled="@_isLoadingNews">Refresh news</button>
+            @if (_isLoadingNews)
+            {
+                <div class="notice" role="status">Loading the latest from the club...</div>
+            }
+            else if (_newsError is not null)
+            {
+                <div class="notice" role="alert">
+                    <h2>News unavailable</h2>
+                    <p>@_newsError</p>
+                    @if (string.IsNullOrWhiteSpace(_apiBaseUrl))
+                    {
+                        <button type="button" class="button" @onclick="ShowAccount">Set API URL</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="button" @onclick="LoadNewsAsync">Try again</button>
+                    }
+                </div>
+            }
+            else if (_articles.Count == 0)
+            {
+                <div class="notice" role="status">
+                    <h2>More stories coming soon</h2>
+                    <p>There are no published articles here yet. Refresh to check again.</p>
+                </div>
+            }
+            else
+            {
+                <section class="news-list" aria-label="News articles">
+                    @for (int index = 0; index < _articles.Count; index++)
+                    {
+                        NewsArticleSummary article = _articles[index];
+                        <article class="news-card">
+                            <button type="button" class="card-button" @onclick="() => OpenArticleAsync(article.Slug)" aria-label="@($"Read {article.Title}")">
+                                <NewsImage Url="@article.FeaturedImageUrl" Class="@(index == 0 ? "news-image--hero" : null)" />
+                                <span class="card-content">
+                                    <span class="card-meta"><span class="category">@article.CategoryName</span><span class="meta">@FormatDate(article.PublishedAtUtc)</span></span>
+                                    <span class="card-title">@article.Title</span>
+                                    <span class="card-summary">@article.Summary</span>
+                                    <span class="read-more">Read story →</span>
+                                </span>
+                            </button>
+                        </article>
+                    }
+                </section>
+                <div class="pagination">
+                    <p class="meta">Page @_page of @TotalPages · @_totalCount stories</p>
+                    <div class="pagination-actions">
+                        <button type="button" class="button" @onclick="PreviousPageAsync" disabled="@(_page <= 1)">Previous</button>
+                        <button type="button" class="button" @onclick="NextPageAsync" disabled="@(_page >= TotalPages)">Next</button>
+                    </div>
+                </div>
+            }
+        }
+    </main>
+}
+
+@code {
+    private const string ApiPreferenceKey = "mobile-spike-api-url";
+    private static readonly TimeZoneInfo ClubZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Dublin");
+    private static readonly CultureInfo ClubCulture = CultureInfo.GetCultureInfo("en-GB");
+    private readonly CancellationTokenSource _disposeToken = new();
+    private CancellationTokenSource? _articleToken;
+    private CancellationTokenSource? _newsToken;
+    private double _listScrollPosition;
+    private double? _pendingScrollPosition;
+    private string _apiBaseUrl = string.Empty;
+    private string _draftApiBaseUrl = string.Empty;
+    private string _clerkAuthorityUrl = string.Empty;
+    private string _clerkClientId = string.Empty;
+    private string _clerkRedirectUri = string.Empty;
+    private bool _showAccount;
+    private bool _isLoadingNews;
+    private bool _isLoadingArticle;
+    private bool _isSigningIn;
+    private int _page = 1;
+    private int _totalCount;
+    private IReadOnlyList<NewsArticleSummary> _articles = [];
+    private IReadOnlyList<NewsArticleMedia> _orderedMedia = [];
+    private NewsArticle? _article;
+    private string? _selectedSlug;
+    private string? _newsError;
+    private string? _articleError;
+    private string? _mediaError;
+    private string? _accountError;
+    private string? _permissionResult;
+    private string? _signInStatus;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(_totalCount / 8.0));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _apiBaseUrl = Preferences.Default.Get(ApiPreferenceKey, string.Empty);
+        _draftApiBaseUrl = _apiBaseUrl;
+        await LoadNewsAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_pendingScrollPosition is double position)
+        {
+            _pendingScrollPosition = null;
+            try
+            {
+                await JavaScript.InvokeVoidAsync("mobileNewsScroll.restore", position);
+            }
+            catch (JSException exception)
+            {
+                Logger.LogWarning(exception, "Could not restore the mobile news scroll position");
+            }
+        }
+    }
+
+    private void ShowAccount()
+    {
+        _showAccount = true;
+        _pendingScrollPosition = 0;
+    }
+
+    private void ShowNews()
+    {
+        _showAccount = false;
+        _pendingScrollPosition = 0;
+    }
+
+    private string TabClass(bool account) => _showAccount == account ? "tab tab--active" : "tab";
+
+    private async Task ApplyApiUrlAsync()
+    {
+        try
+        {
+            Uri apiBaseAddress = ParseApiBaseAddress(_draftApiBaseUrl);
+            _apiBaseUrl = apiBaseAddress.AbsoluteUri;
+            _draftApiBaseUrl = _apiBaseUrl;
+            Preferences.Default.Set(ApiPreferenceKey, _apiBaseUrl);
+            _accountError = null;
+            _page = 1;
+            ShowNews();
+            await LoadNewsAsync();
+        }
+        catch (ArgumentException exception)
+        {
+            _accountError = exception.Message;
+        }
+    }
+
+    private async Task LoadNewsAsync()
+    {
+        CancellationTokenSource? previousToken = _newsToken;
+        _newsToken = CancellationTokenSource.CreateLinkedTokenSource(_disposeToken.Token);
+        CancellationToken token = _newsToken.Token;
+        if (previousToken is not null)
+        {
+            await previousToken.CancelAsync();
+            previousToken.Dispose();
+        }
+
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _newsError = null;
+        _isLoadingNews = true;
+
+        try
+        {
+            NewsArticlesResponse result = await PublicApiClient.GetArticlesAsync(
+                ParseApiBaseAddress(_apiBaseUrl), _page, token);
+            if (!token.IsCancellationRequested)
+            {
+                _articles = result.Articles;
+                _totalCount = result.TotalCount;
+            }
+        }
+        catch (ArgumentException exception)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _newsError = exception.Message;
+            }
+        }
+        catch (HttpRequestException exception)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _newsError = $"Could not load news: {exception.Message}";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _newsError = "The news request timed out. Check your connection and try again.";
+            }
+        }
+        catch (JsonException exception)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _newsError = $"The news response could not be read: {exception.Message}";
+            }
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _isLoadingNews = false;
+            }
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        _page = 1;
+        await LoadNewsAsync();
+    }
+
+    private async Task PreviousPageAsync()
+    {
+        if (_page > 1)
+        {
+            _page--;
+            _pendingScrollPosition = 0;
+            await LoadNewsAsync();
+        }
+    }
+
+    private async Task NextPageAsync()
+    {
+        if (_page < TotalPages)
+        {
+            _page++;
+            _pendingScrollPosition = 0;
+            await LoadNewsAsync();
+        }
+    }
+
+    private async Task OpenArticleAsync(string slug)
+    {
+        try
+        {
+            _listScrollPosition = await JavaScript.InvokeAsync<double>("mobileNewsScroll.getPosition");
+        }
+        catch (JSException exception)
+        {
+            Logger.LogWarning(exception, "Could not save the mobile news scroll position");
+            _listScrollPosition = 0;
+        }
+        if (_disposeToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _selectedSlug = slug;
+        _pendingScrollPosition = 0;
+        MobileNavigation.GoBackAsync = () => InvokeAsync(() =>
+        {
+            ShowList();
+            StateHasChanged();
+        });
+        await LoadArticleAsync(slug);
+    }
+
+    private async Task RetryArticleAsync()
+    {
+        if (_selectedSlug is not null)
+        {
+            await LoadArticleAsync(_selectedSlug);
+        }
+    }
+
+    private async Task LoadArticleAsync(string slug)
+    {
+        CancellationTokenSource? previousToken = _articleToken;
+        _articleToken = CancellationTokenSource.CreateLinkedTokenSource(_disposeToken.Token);
+        CancellationToken token = _articleToken.Token;
+        if (previousToken is not null)
+        {
+            await previousToken.CancelAsync();
+            previousToken.Dispose();
+        }
+        if (token.IsCancellationRequested)
+        {
+            return;
+        }
+        _isLoadingArticle = true;
+        _articleError = null;
+        _mediaError = null;
+        _article = null;
+
+        try
+        {
+            NewsArticle article = await PublicApiClient.GetArticleAsync(
+                ParseApiBaseAddress(_apiBaseUrl), slug, token);
+            if (!token.IsCancellationRequested)
+            {
+                _article = article;
+                _orderedMedia = article.Media.OrderBy(media => media.DisplayOrder).ToArray();
+            }
+        }
+        catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _articleError = "This article is no longer available.";
+            }
+        }
+        catch (HttpRequestException exception)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _articleError = $"Could not load this article: {exception.Message}";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _articleError = "The article request timed out. Check your connection and try again.";
+            }
+        }
+        catch (JsonException exception)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _articleError = $"The article response could not be read: {exception.Message}";
+            }
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                _isLoadingArticle = false;
+            }
+        }
+    }
+
+    private void ShowList()
+    {
+        _articleToken?.Cancel();
+        _selectedSlug = null;
+        _article = null;
+        _pendingScrollPosition = _listScrollPosition;
+        MobileNavigation.GoBackAsync = null;
+    }
+
+    private async Task OpenVideoAsync(string url)
+    {
+        _mediaError = null;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || uri.Scheme is not ("http" or "https"))
+        {
+            _mediaError = "This video does not have a supported web address.";
+            return;
+        }
+
+        try
+        {
+            if (!await Browser.Default.OpenAsync(uri, BrowserLaunchMode.External))
+            {
+                _mediaError = "Could not open this video in the browser.";
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            _mediaError = $"Could not open this video: {exception.Message}";
+        }
+        catch (FeatureNotSupportedException exception)
+        {
+            _mediaError = $"Could not open this video: {exception.Message}";
+        }
+    }
+
+    private async Task SignInAndCheckApiAsync()
+    {
+        _accountError = null;
+        _permissionResult = null;
+        _isSigningIn = true;
+        _signInStatus = "Waiting for Clerk sign-in and token exchange...";
+
+        try
+        {
+            Uri apiBaseAddress = ParseApiBaseAddress(_apiBaseUrl);
+            string accessToken = await ClerkOidcService.SignInAsync(
+                _clerkAuthorityUrl, _clerkClientId, _clerkRedirectUri);
+            _signInStatus = "Clerk returned an access token. Calling the permissions API...";
+            StateHasChanged();
+            IReadOnlyCollection<string> permissions = await PublicApiClient.GetPermissionsAsync(
+                apiBaseAddress, accessToken);
+            _permissionResult = $"API accepted the OAuth access token. Permissions returned: {permissions.Count}.";
+        }
+        catch (ArgumentException exception)
+        {
+            _accountError = exception.Message;
+        }
+        catch (HttpRequestException exception)
+        {
+            _accountError = $"{_signInStatus} HTTP request failed: {exception.Message}";
+        }
+        catch (OperationCanceledException)
+        {
+            _accountError = $"{_signInStatus} The operation was cancelled or timed out. Check emulator connectivity and HTTPS trust.";
+        }
+        catch (JsonException exception)
+        {
+            _accountError = $"The permissions API response could not be read: {exception.Message}";
+        }
+        catch (InvalidOperationException exception)
+        {
+            _accountError = $"Clerk sign-in failed: {exception.Message}";
+        }
+        finally
+        {
+            _isSigningIn = false;
+            _signInStatus = null;
+        }
+    }
+
+    private static Uri ParseApiBaseAddress(string value)
+    {
+        string normalizedValue = value.Trim().TrimEnd('/') + "/";
+        if (!Uri.TryCreate(normalizedValue, UriKind.Absolute, out Uri? uri) ||
+            uri.Scheme is not ("http" or "https"))
+        {
+            throw new ArgumentException("Set an absolute HTTP or HTTPS API base URL in Account.");
+        }
+
+        return uri;
+    }
+
+    private static string FormatDate(DateTimeOffset? value) =>
+        value is null ? string.Empty : TimeZoneInfo.ConvertTime(value.Value, ClubZone).ToString("d MMM yyyy", ClubCulture);
+
+    private static string MatchDetails(NewsMatchReport match) =>
+        string.Join(" · ", new[] { match.Competition, match.Venue, FormatDate(match.MatchDateUtc) }
+            .Where(value => !string.IsNullOrWhiteSpace(value)));
+
+    private static bool IsVideo(NewsArticleMedia media) =>
+        string.Equals(media.MediaType, "video", StringComparison.OrdinalIgnoreCase);
+
+    public void Dispose()
+    {
+        MobileNavigation.GoBackAsync = null;
+        _disposeToken.Cancel();
+        _newsToken?.Cancel();
+        _newsToken?.Dispose();
+        _articleToken?.Cancel();
+        _articleToken?.Dispose();
+        _disposeToken.Dispose();
+    }
+}

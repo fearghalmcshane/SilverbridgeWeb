@@ -1,0 +1,36 @@
+@if (!string.IsNullOrWhiteSpace(Url) && !_failed)
+{
+    <img class="news-image @Class" src="@Url" alt="@Alt" @onerror="OnError" />
+}
+else
+{
+    <div class="news-image news-image--placeholder @Class">
+        <span class="news-image__mark" aria-hidden="true">SH</span>
+        <span class="news-image__rule" aria-hidden="true"></span>
+        <span class="news-image__club" aria-hidden="true">SILVERBRIDGE HARPS</span>
+        @if (_failed)
+        {
+            <span>Photo unavailable</span>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public string Alt { get; set; } = string.Empty;
+    [Parameter] public string? Class { get; set; }
+
+    private bool _failed;
+    private string? _previousUrl;
+
+    protected override void OnParametersSet()
+    {
+        if (!string.Equals(Url, _previousUrl, StringComparison.Ordinal))
+        {
+            _failed = false;
+            _previousUrl = Url;
+        }
+    }
+
+    private void OnError() => _failed = true;
+}
