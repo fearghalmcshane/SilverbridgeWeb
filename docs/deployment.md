@@ -33,13 +33,16 @@ What the generated compose file contains (see the `publishToCompose` branch in t
 
 | Service | Notes |
 |---|---|
-| `silverbridgeweb-migrator` | `restart: "no"`. Runs once per deploy; the API waits for it to complete successfully. |
-| `silverbridgeweb-api` | Private. On `dokploy-network` to reach the Dokploy-managed PostgreSQL. |
+| `postgres` | PostgreSQL with volume `postgres-data` and no host port. Password from `ASPIRE_POSTGRES_PASSWORD`. Health-checked with `pg_isready`. |
+| `silverbridgeweb-migrator` | `restart: "no"`. Waits until PostgreSQL is healthy, creates `silverbridgeDb` on the first deploy, applies migrations and exits. The API waits for it to complete successfully. |
+| `silverbridgeweb-api` | Private. |
 | `silverbridgeweb-webui` | Port 8080, no host port. **Dokploy adds the Traefik labels and the network when you add the domain in its UI.** No Traefik labels are written in the compose file. |
 | `redis` | Password from `ASPIRE_REDIS_PASSWORD`, volume `redis-data`. Also holds the WebUI's data protection keys, so sign-ins survive deploys. |
 | `silverbridgeweb-dashboard` | Aspire dashboard for logs and traces (kept in memory). No host port. Give it a Dokploy domain if you want it; it asks for a login token, which is in its container logs. |
 
-PostgreSQL is a Dokploy **database service** (scheduled backups to S3/R2), not part of the compose file. News media stays in an Azure Storage account. Both arrive as connection strings.
+News media stays in an Azure Storage account and arrives as a connection string (see [Azure blob storage](#azure-blob-storage-for-news-media)).
+
+**Database backups:** the data lives in the `postgres-data` volume, which survives redeploys. Never delete the Compose service with its volumes. For now the only backup is the VPS provider's weekly snapshot; add a nightly `pg_dump` before production moves here. To take one by hand on the VPS: `docker exec <postgres container> pg_dump -U postgres -Fc silverbridgeDb > silverbridge.dump`.
 
 ## GitHub settings per environment
 
@@ -48,9 +51,9 @@ Secrets (environment secrets on `development` and `production`):
 | Secret | Value |
 |---|---|
 | `DOKPLOY_API_KEY` | Dokploy → Profile → API keys |
-| `ASPIRE_SILVERBRIDGEDB_CONNECTION_STRING` | Npgsql key/value format, e.g. `Host=<internal host>;Port=5432;Database=<db>;Username=<user>;Password=<password>` (Dokploy shows a `postgresql://` URL; convert it) |
+| `ASPIRE_POSTGRES_PASSWORD` | Password for the in-stack PostgreSQL. Letters, digits, `-` and `_` only (`openssl rand -hex 32`). Don't change it after the first deploy: PostgreSQL keeps the password it was created with. |
 | `ASPIRE_NEWSMEDIA_CONNECTION_STRING` | Storage account connection string with the container appended: `DefaultEndpointsProtocol=https;AccountName=…;AccountKey=…;EndpointSuffix=core.windows.net;ContainerName=news-media` |
-| `ASPIRE_REDIS_PASSWORD` | Any long random string (`openssl rand -hex 32`) |
+| `ASPIRE_REDIS_PASSWORD` | Letters, digits, `-` and `_` only (`openssl rand -hex 32`) |
 | `ASPIRE_CLERK_AUTHORITY`, `ASPIRE_CLERK_API_KEY`, `ASPIRE_CLERK_CLIENT_ID`, `ASPIRE_CLERK_CLIENT_SECRET`, `ASPIRE_CLERK_WEBHOOK_SIGNING_SECRET` | Clerk. Dev uses the Clerk **development** instance. |
 | `ASPIRE_STRIPE_SECRET_KEY`, `ASPIRE_STRIPE_WEBHOOK_SIGNING_SECRET` | Stripe. Dev uses **test mode**. Any non-empty placeholder lets the site start; payments then fail. |
 | `ASPIRE_TEAM_TALLY_WEBHOOK_SIGNING_SECRET` | Team Tally. A placeholder is fine where Team Tally doesn't send webhooks. |
@@ -73,19 +76,18 @@ Deployment branches: `development` must allow `main` (and any branch you deploy 
 ## Dokploy setup for an environment
 
 1. Create a project (`silverbridge-dev` / `silverbridge-prod`, on the production remote server for prod).
-2. Add a **PostgreSQL** database service with no external port. Turn on scheduled backups to the S3/R2 destination (daily for production). Its internal host, database, user and password make up `ASPIRE_SILVERBRIDGEDB_CONNECTION_STRING`.
-3. Add a **Compose** service (any source; the workflow replaces it with the raw generated file). Its ID is `DOKPLOY_COMPOSE_ID`.
-4. Run the deploy workflow once, then add the domain to the Compose service:
+2. Add a **Compose** service (any source; the workflow replaces it with the raw generated file). Its ID is `DOKPLOY_COMPOSE_ID`. PostgreSQL and Redis come with it, so there is nothing else to create.
+3. Run the deploy workflow once, then add the domain to the Compose service:
    - host `SITE_DOMAIN`, path `/`
    - service `silverbridgeweb-webui`, container port `8080`
    - HTTPS on, certificate Let's Encrypt
 
    Redeploy so Traefik picks it up. For production also add `www.silverbridgeharps.club`.
-5. Settings → Registry: GHCR (`ghcr.io`) with a token that has `read:packages`, so the server can pull the images.
+4. Settings → Registry: GHCR (`ghcr.io`) with a token that has `read:packages`, so the server can pull the images.
 
 ## First admin on a fresh database
 
-New users get the `Member` role. To make yourself an administrator after signing in once, run this in the Dokploy PostgreSQL terminal:
+New users get the `Member` role. To make yourself an administrator after signing in once, open `psql` on the `postgres` container (on the VPS: `docker exec -it <postgres container> psql -U postgres -d silverbridgeDb`) and run:
 
 ```sql
 INSERT INTO users.user_roles (role_name, user_id)
@@ -94,6 +96,25 @@ ON CONFLICT DO NOTHING;
 ```
 
 After that, grant roles to other admins from the site.
+
+## Azure blob storage for news media
+
+News images are served straight from blob storage, so each environment needs its own storage account (pennies a month). In the [Azure portal](https://portal.azure.com):
+
+1. **Create a resource → Storage account.** Resource group: new, e.g. `silverbridge-dev`. Name: globally unique, lowercase letters and digits, e.g. `silverbridgedevmedia`. Region: UK South. Primary service: Azure Blob Storage. Performance: Standard. Redundancy: LRS.
+2. On the **Advanced** tab, tick **Allow enabling anonymous access on individual containers**. Leave everything else, then **Review + create → Create**.
+3. In the new account, **Data storage → Containers → + Add container**: name `news-media`, anonymous access level **Blob (anonymous read access for blobs only)**.
+4. **Security + networking → Access keys**: show and copy the key1 **Connection string**.
+5. Add `;ContainerName=news-media` to the end and save it as the `ASPIRE_NEWSMEDIA_CONNECTION_STRING` secret.
+
+Or with the Azure CLI (after `az login`):
+
+```bash
+az group create -n silverbridge-dev -l uksouth
+az storage account create -n silverbridgedevmedia -g silverbridge-dev -l uksouth --sku Standard_LRS --kind StorageV2 --allow-blob-public-access true
+az storage container create --account-name silverbridgedevmedia -n news-media --public-access blob --auth-mode key
+az storage account show-connection-string -n silverbridgedevmedia -g silverbridge-dev -o tsv
+```
 
 ## Generate the compose file locally
 
