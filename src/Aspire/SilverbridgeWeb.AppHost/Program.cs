@@ -88,6 +88,10 @@ else
         StorageAccount account = infrastructure.GetProvisionableResources().OfType<StorageAccount>().Single();
         account.AllowBlobPublicAccess = true;
 
+        // Production on Dokploy keeps using this account, since articles store full blob URLs, and has no managed
+        // identity there, so it needs the account key. Aspire turns key access off by default.
+        account.AllowSharedKeyAccess = true;
+
         // Blob (not Container) level: anonymous read of individual blobs, no container listing.
         BlobContainer mediaContainer = infrastructure.GetProvisionableResources().OfType<BlobContainer>().Single();
         mediaContainer.PublicAccess = StoragePublicAccessType.Blob;

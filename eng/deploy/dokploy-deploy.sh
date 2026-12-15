@@ -17,8 +17,12 @@ env_file="$2"
 api="${DOKPLOY_URL%/}/api"
 headers=(-H "x-api-key: ${DOKPLOY_API_KEY}" -H "Content-Type: application/json" -H "Accept: application/json")
 
+# For calls that are safe to repeat: ride out a panel that is briefly unreachable. Starting the deployment is not retried.
+retry=(--connect-timeout 15 --retry 8 --retry-delay 10 --retry-connrefused)
+
 list_deployments() {
-    curl --silent --show-error --fail-with-body "${headers[@]}" \
+    # --fail, not --fail-with-body: the body of a failed attempt would end up in front of the JSON from the retry.
+    curl --silent --show-error --fail "${retry[@]}" "${headers[@]}" \
         "${api}/deployment.allByCompose?composeId=${DOKPLOY_COMPOSE_ID}"
 }
 
@@ -31,7 +35,7 @@ jq -n \
     --rawfile compose "${compose_file}" \
     --rawfile env "${env_file}" \
     '{composeId: $id, sourceType: "raw", composeFile: $compose, env: $env}' |
-    curl --silent --show-error --fail-with-body "${headers[@]}" -X POST "${api}/compose.update" --data @- >/dev/null
+    curl --silent --show-error --fail-with-body "${retry[@]}" "${headers[@]}" -X POST "${api}/compose.update" --data @- >/dev/null
 
 echo "Starting deployment..."
 jq -n \

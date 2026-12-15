@@ -108,6 +108,8 @@ News images are served straight from blob storage, so each environment needs its
 4. **Security + networking → Access keys**: show and copy the key1 **Connection string**.
 5. Add `;ContainerName=news-media` to the end and save it as the `ASPIRE_NEWSMEDIA_CONNECTION_STRING` secret.
 
+**Production reuses the existing account** that Aspire created in `silverbridgeweb-prod-rg`, because articles store full blob URLs. Skip steps 1–3 for it, and never delete that account or its resource group when removing the old Azure resources.
+
 Or with the Azure CLI (after `az login`):
 
 ```bash
