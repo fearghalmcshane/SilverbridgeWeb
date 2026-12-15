@@ -33,16 +33,17 @@ What the generated compose file contains (see the `publishToCompose` branch in t
 
 | Service | Notes |
 |---|---|
-| `postgres` | PostgreSQL with volume `postgres-data` and no host port. Password from `ASPIRE_POSTGRES_PASSWORD`. Health-checked with `pg_isready`. |
-| `silverbridgeweb-migrator` | `restart: "no"`. Waits until PostgreSQL is healthy, creates `silverbridgeDb` on the first deploy, applies migrations and exits. The API waits for it to complete successfully. |
-| `silverbridgeweb-api` | Private. |
+| `silverbridgeweb-migrator` | `restart: "no"`. On `dokploy-network` to reach the database. Applies migrations once per deploy and exits; the API waits for it to complete successfully. |
+| `silverbridgeweb-api` | Private. On `dokploy-network` to reach the database. |
 | `silverbridgeweb-webui` | Port 8080, no host port. **Dokploy adds the Traefik labels and the network when you add the domain in its UI.** No Traefik labels are written in the compose file. |
 | `redis` | Password from `ASPIRE_REDIS_PASSWORD`, volume `redis-data`. Also holds the WebUI's data protection keys, so sign-ins survive deploys. |
 | `silverbridgeweb-dashboard` | Aspire dashboard for logs and traces (kept in memory). No host port. Give it a Dokploy domain if you want it; it asks for a login token, which is in its container logs. |
 
 News media stays in an Azure Storage account and arrives as a connection string (see [Azure blob storage](#azure-blob-storage-for-news-media)).
 
-**Database backups:** the data lives in the `postgres-data` volume, which survives redeploys. Never delete the Compose service with its volumes. For now the only backup is the VPS provider's weekly snapshot; add a nightly `pg_dump` before production moves here. To take one by hand on the VPS: `docker exec <postgres container> pg_dump -U postgres -Fc silverbridgeDb > silverbridge.dump`.
+PostgreSQL is a separate Dokploy **database service**, not part of the compose file, and also arrives as a connection string. Redeploying or deleting the Compose service doesn't touch the data. Dokploy backs it up daily to a private Cloudflare R2 bucket. The dumps hold members' personal data, so limit the R2 token to that bucket and keep a limited number of backups. Test a restore before relying on them.
+
+This only applies to deployments. Running the AppHost locally still starts its own PostgreSQL container with pgAdmin.
 
 ## GitHub settings per environment
 
@@ -51,7 +52,7 @@ Secrets (environment secrets on `development` and `production`):
 | Secret | Value |
 |---|---|
 | `DOKPLOY_API_KEY` | Dokploy → Profile → API keys |
-| `ASPIRE_POSTGRES_PASSWORD` | Password for the in-stack PostgreSQL. Letters, digits, `-` and `_` only (`openssl rand -hex 32`). Don't change it after the first deploy: PostgreSQL keeps the password it was created with. |
+| `ASPIRE_SILVERBRIDGEDB_CONNECTION_STRING` | `Host=<internal host>;Port=5432;Database=<database>;Username=<user>;Password=<password>`, from the Dokploy database service's internal credentials (not its `postgresql://` URL) |
 | `ASPIRE_NEWSMEDIA_CONNECTION_STRING` | Storage account connection string with the container appended: `DefaultEndpointsProtocol=https;AccountName=…;AccountKey=…;EndpointSuffix=core.windows.net;ContainerName=news-media` |
 | `ASPIRE_REDIS_PASSWORD` | Letters, digits, `-` and `_` only (`openssl rand -hex 32`) |
 | `ASPIRE_CLERK_AUTHORITY`, `ASPIRE_CLERK_API_KEY`, `ASPIRE_CLERK_CLIENT_ID`, `ASPIRE_CLERK_CLIENT_SECRET`, `ASPIRE_CLERK_WEBHOOK_SIGNING_SECRET` | Clerk. Dev uses the Clerk **development** instance. |
@@ -75,9 +76,9 @@ Deployment branches: `development` must allow `main` (and any branch you deploy 
 
 ## Dokploy setup for an environment
 
-1. Create a project (`silverbridge-dev` / `silverbridge-prod`, on the production remote server for prod).
-2. Add a **Compose** service (any source; the workflow replaces it with the raw generated file). Its ID is `DOKPLOY_COMPOSE_ID`. PostgreSQL and Redis come with it, so there is nothing else to create.
-3. Run the deploy workflow once, then add the domain to the Compose service:
+1. Create the environment in the project. For production, pick the production remote server when creating each service: the database and the Compose service must be on the same server.
+2. Add a **PostgreSQL** database service, image `postgres:18` (the major version the AppHost runs locally), with no external port, and deploy it. Its internal host, database, user and password make up `ASPIRE_SILVERBRIDGEDB_CONNECTION_STRING`. On its **Backups** tab, schedule a daily backup to the R2 destination.
+3. Add a **Compose** service (any source; the workflow replaces it with the raw generated file). Its ID is `DOKPLOY_COMPOSE_ID`. Run the deploy workflow once, then add the domain to it:
    - host `SITE_DOMAIN`, path `/`
    - service `silverbridgeweb-webui`, container port `8080`
    - HTTPS on, certificate Let's Encrypt
@@ -87,7 +88,7 @@ Deployment branches: `development` must allow `main` (and any branch you deploy 
 
 ## First admin on a fresh database
 
-New users get the `Member` role. To make yourself an administrator after signing in once, open `psql` on the `postgres` container (on the VPS: `docker exec -it <postgres container> psql -U postgres -d silverbridgeDb`) and run:
+New users get the `Member` role. To make yourself an administrator after signing in once, open `psql` in the database service's container (on the VPS: `docker exec -it <database container> psql -U <user> -d <database>`) and run:
 
 ```sql
 INSERT INTO users.user_roles (role_name, user_id)

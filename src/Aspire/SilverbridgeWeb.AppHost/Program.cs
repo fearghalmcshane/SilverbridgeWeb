@@ -1,14 +1,13 @@
 using Aspire.Hosting.Azure;
 using Aspire.Hosting.Docker.Resources.ComposeNodes;
-using Aspire.Hosting.Docker.Resources.ServiceNodes;
 using Aspire.Hosting.Dotnet;
 using Azure.Provisioning.Storage;
 
 IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
 
 // Where `aspire publish`/`aspire deploy` targets. "aca" (the default) provisions Azure Container Apps, Azure PostgreSQL
-// and Azure Storage. "compose" writes a Docker Compose file for Dokploy on a VPS: PostgreSQL runs as a container in the
-// stack, blob storage is supplied as a connection string, and Traefik (managed by Dokploy) terminates TLS in front of the WebUI.
+// and Azure Storage. "compose" writes a Docker Compose file for Dokploy on a VPS: PostgreSQL (a Dokploy database service) and
+// blob storage are supplied as connection strings, and Traefik (managed by Dokploy) terminates TLS in front of the WebUI.
 // Run mode (local development) is the same for both.
 bool publishToCompose = builder.ExecutionContext.IsPublishMode
     && string.Equals(builder.Configuration["DeployTarget"], "compose", StringComparison.OrdinalIgnoreCase);
@@ -18,6 +17,8 @@ IResourceBuilder<IResourceWithConnectionString> newsMedia;
 
 if (publishToCompose)
 {
+    const string dokployNetwork = "dokploy-network";
+
     builder.AddDockerComposeEnvironment("silverbridgeweb")
         .ConfigureComposeFile(file =>
         {
@@ -25,17 +26,11 @@ if (publishToCompose)
             // host port, which would bypass the host firewall.
             file.Services["silverbridgeweb-dashboard"].Ports.Clear();
 
-            // The migrator runs once, so it must wait until PostgreSQL accepts connections, not just until its container
-            // starts: on the first deploy initdb takes several seconds.
-            file.Services["postgres"].Healthcheck = new Healthcheck
-            {
-                Test = ["CMD-SHELL", "pg_isready -U postgres"],
-                Interval = "5s",
-                Timeout = "5s",
-                Retries = 12,
-                StartPeriod = "10s",
-            };
-            file.Services["silverbridgeweb-migrator"].DependsOn["postgres"] = new ServiceDependency { Condition = "service_healthy" };
+            // Dokploy's shared network: the migrator and API reach the Dokploy database service on it. Dokploy attaches
+            // the WebUI itself when a domain is added to it, together with the Traefik labels.
+            file.Networks[dokployNetwork] = new Network { Name = dokployNetwork, External = true };
+            file.Services["silverbridgeweb-migrator"].Networks.Add(dokployNetwork);
+            file.Services["silverbridgeweb-api"].Networks.Add(dokployNetwork);
 
             // Come back after a VPS reboot or crash. The migrator keeps its explicit "no".
             foreach (Service service in file.Services.Values)
@@ -44,13 +39,9 @@ if (publishToCompose)
             }
         });
 
-    // PostgreSQL runs in the stack with a fixed volume name, so the data survives redeploys (the default name hashes
-    // the AppHost path). Only the stack's own network reaches it: no host port.
-    IResourceBuilder<ParameterResource> postgresPassword = builder.AddParameter("PostgresPassword", secret: true);
-    silverbridgeDb = builder.AddPostgres("postgres", password: postgresPassword)
-        .WithDataVolume("postgres-data")
-        .PublishAsDockerComposeService((_, service) => service.Ports.Clear())
-        .AddDatabase("silverbridgeDb");
+    // A Dokploy database service, separate from this stack: Dokploy schedules its backups, and redeploying or deleting
+    // the stack cannot touch the data.
+    silverbridgeDb = builder.AddConnectionString("silverbridgeDb");
 
     // News media stays in an Azure storage account. The connection string must name its container, e.g.
     // "...;EndpointSuffix=core.windows.net;ContainerName=news-media".
@@ -166,7 +157,6 @@ if (publishToCompose)
     IResourceBuilder<ParameterResource> clerkBackfill = builder.AddParameter("clerk-backfill-on-startup", value: "false");
 
     migrator
-        .WaitFor(silverbridgeDb)
         .WithEnvironment("Clerk__BackfillOnStartup", clerkBackfill)
         // Run once per deploy. Restarting it would re-run migrations in a loop (as happened on Container Apps).
         .PublishAsDockerComposeService((_, service) => service.Restart = "no");
