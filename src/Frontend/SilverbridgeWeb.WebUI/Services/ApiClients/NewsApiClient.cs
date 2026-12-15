@@ -108,14 +108,15 @@ internal sealed class NewsApiClient(HttpClient httpClient) : IApiClient
         using MultipartFormDataContent form = [];
         using StreamContent streamContent = new(fileContent);
         using StringContent displayOrderContent = new(displayOrder.ToString(CultureInfo.InvariantCulture));
+        // Declared here, not inside the if, so it isn't disposed before the request is sent.
+        using StringContent? altTextContent = string.IsNullOrWhiteSpace(altText) ? null : new StringContent(altText);
         streamContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
 
         form.Add(streamContent, "file", fileName);
         form.Add(displayOrderContent, "displayOrder");
 
-        if (!string.IsNullOrWhiteSpace(altText))
+        if (altTextContent is not null)
         {
-            using StringContent altTextContent = new(altText);
             form.Add(altTextContent, "altText");
         }
 
