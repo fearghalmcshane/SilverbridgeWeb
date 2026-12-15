@@ -49,9 +49,9 @@
     </MudDrawer>
 
     <div class="app-content-column">
-        <TestSiteBanner />
-
         <MudMainContent id="main-content" tabindex="-1" Class="app-main">
+            @* Inside MudMainContent, whose top padding clears the fixed app bar. Outside it, the bar hides the banner. *@
+            <TestSiteBanner />
             @Body
         </MudMainContent>
 
