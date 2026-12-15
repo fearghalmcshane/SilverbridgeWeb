@@ -6,9 +6,7 @@ name: Deploy to Dev
 on:
   push:
     branches:
-      - main
-      - feature/dokploy-compose-deploy # TEMPORARY: pilot the first dev deploys. Remove before merging.
-  workflow_dispatch:
+      - main  workflow_dispatch:
 
 permissions:
   contents: read
