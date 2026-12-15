@@ -1,0 +1,133 @@
+name: Deploy to Dokploy
+
+# Reusable: generates the Docker Compose file from the Aspire AppHost (DeployTarget=compose), fills its .env from the
+# GitHub environment's secrets and variables, and deploys it to that environment's Dokploy Compose service.
+#
+# Each GitHub environment (development, production) needs:
+#   Secrets:   DOKPLOY_API_KEY, ASPIRE_POSTGRES_PASSWORD, ASPIRE_NEWSMEDIA_CONNECTION_STRING,
+#              ASPIRE_REDIS_PASSWORD, plus the ASPIRE_CLERK_*, ASPIRE_FOIREANN_*, ASPIRE_STRIPE_* and
+#              ASPIRE_TEAM_TALLY_* secrets the Azure deploy already uses.
+#   Variables: DOKPLOY_URL, DOKPLOY_COMPOSE_ID, SITE_DOMAIN, TEST_SITE (true/false),
+#              CLERK_BACKFILL_ON_STARTUP (true/false).
+# See docs/deployment.md.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub environment to deploy (development or production).
+        type: string
+        required: true
+      ref:
+        description: Commit to generate the compose file from (the same commit the images were built from).
+        type: string
+        required: true
+      image-tag:
+        description: Image tag to deploy (sha-<commit>).
+        type: string
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: https://${{ vars.SITE_DOMAIN }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.x.x
+
+      - name: Install Aspire CLI
+        run: curl -sSL https://aspire.dev/install.sh | bash
+
+      - name: Generate the Docker Compose file
+        run: aspire publish --apphost ./src/Aspire/SilverbridgeWeb.AppHost/SilverbridgeWeb.AppHost.csproj --output-path ./artifacts/compose --non-interactive
+        env:
+          DeployTarget: compose
+
+      - name: Write the .env file
+        env:
+          IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/silverbridgeweb
+          IMAGE_TAG: ${{ inputs.image-tag }}
+          SITE_DOMAIN: ${{ vars.SITE_DOMAIN }}
+          TEST_SITE: ${{ vars.TEST_SITE || 'false' }}
+          CLERK_BACKFILL_ON_STARTUP: ${{ vars.CLERK_BACKFILL_ON_STARTUP || 'false' }}
+          POSTGRESPASSWORD: ${{ secrets.ASPIRE_POSTGRES_PASSWORD }}
+          NEWSMEDIA: ${{ secrets.ASPIRE_NEWSMEDIA_CONNECTION_STRING }}
+          REDIS_PASSWORD: ${{ secrets.ASPIRE_REDIS_PASSWORD }}
+          CLERK_AUTHORITY: ${{ secrets.ASPIRE_CLERK_AUTHORITY }}
+          CLERK_API_KEY: ${{ secrets.ASPIRE_CLERK_API_KEY }}
+          CLERK_CLIENT_ID: ${{ secrets.ASPIRE_CLERK_CLIENT_ID }}
+          CLERK_CLIENT_SECRET: ${{ secrets.ASPIRE_CLERK_CLIENT_SECRET }}
+          CLERK_WEBHOOK_SIGNING_SECRET: ${{ secrets.ASPIRE_CLERK_WEBHOOK_SIGNING_SECRET }}
+          FOIREANN_PRIMARY_API_KEY: ${{ secrets.ASPIRE_FOIREANN_PRIMARY_API_KEY }}
+          FOIREANN_SECONDARY_API_KEY: ${{ secrets.ASPIRE_FOIREANN_SECONDARY_API_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.ASPIRE_STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SIGNING_SECRET: ${{ secrets.ASPIRE_STRIPE_WEBHOOK_SIGNING_SECRET }}
+          TEAM_TALLY_WEBHOOK_SIGNING_SECRET: ${{ secrets.ASPIRE_TEAM_TALLY_WEBHOOK_SIGNING_SECRET }}
+        run: |
+          set -euo pipefail
+          env_file=./artifacts/compose/.env
+          : > "$env_file"
+          missing=()
+
+          # Single-quoted so docker compose takes values literally (no $ interpolation).
+          add() {
+            local name="$1" value="$2"
+            if [[ -z "$value" ]]; then missing+=("$name"); return; fi
+            if [[ "$value" == *"'"* ]]; then echo "::error::$name contains a single quote, which the .env file cannot hold."; exit 1; fi
+            printf "%s='%s'\n" "$name" "$value" >> "$env_file"
+          }
+
+          prefix="${IMAGE_PREFIX,,}"
+          add SILVERBRIDGEWEB_API_IMAGE "${prefix}-api:${IMAGE_TAG}"
+          add SILVERBRIDGEWEB_WEBUI_IMAGE "${prefix}-webui:${IMAGE_TAG}"
+          add SILVERBRIDGEWEB_MIGRATOR_IMAGE "${prefix}-migrator:${IMAGE_TAG}"
+          add SILVERBRIDGEWEB_API_PORT 8080
+          add SILVERBRIDGEWEB_WEBUI_PORT 8080
+          add WEBUI_CUSTOM_DOMAIN "$SITE_DOMAIN"
+          add TEST_SITE "$TEST_SITE"
+          add CLERK_BACKFILL_ON_STARTUP "$CLERK_BACKFILL_ON_STARTUP"
+          for name in POSTGRESPASSWORD NEWSMEDIA REDIS_PASSWORD CLERK_AUTHORITY CLERK_API_KEY CLERK_CLIENT_ID \
+                      CLERK_CLIENT_SECRET CLERK_WEBHOOK_SIGNING_SECRET FOIREANN_PRIMARY_API_KEY FOIREANN_SECONDARY_API_KEY \
+                      STRIPE_SECRET_KEY STRIPE_WEBHOOK_SIGNING_SECRET TEAM_TALLY_WEBHOOK_SIGNING_SECRET; do
+            add "$name" "${!name}"
+          done
+
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error::Missing values in the '${{ inputs.environment }}' environment for: ${missing[*]}"
+            exit 1
+          fi
+
+          # These are embedded in connection strings and URLs (Password=...;, redis://:...@), so keep them to safe characters.
+          for name in POSTGRESPASSWORD REDIS_PASSWORD; do
+            if [[ ! "${!name}" =~ ^[A-Za-z0-9_-]+$ ]]; then
+              echo "::error::$name may only contain letters, digits, '-' and '_' (generate one with: openssl rand -hex 32)."
+              exit 1
+            fi
+          done
+
+          # Every variable the generated compose file expects must have a value.
+          for expected in $(grep -oE '\$\{[A-Z0-9_]+\}' ./artifacts/compose/docker-compose.yaml | tr -d '${}' | sort -u); do
+            if ! grep -q "^${expected}=" "$env_file"; then
+              echo "::error::The compose file expects ${expected}, but the deploy workflow does not set it."
+              exit 1
+            fi
+          done
+
+      - name: Deploy to Dokploy
+        env:
+          DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          DOKPLOY_COMPOSE_ID: ${{ vars.DOKPLOY_COMPOSE_ID }}
+          SITE_URL: https://${{ vars.SITE_DOMAIN }}/
+          DEPLOY_TITLE: ${{ inputs.image-tag }} (${{ github.workflow }} run ${{ github.run_number }})
+        run: bash eng/deploy/dokploy-deploy.sh ./artifacts/compose/docker-compose.yaml ./artifacts/compose/.env

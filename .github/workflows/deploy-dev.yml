@@ -1,0 +1,33 @@
+name: Deploy to Dev
+
+# Every merge to main deploys to the dev site (dev.silverbridgeharps.club). Run it by hand to deploy a branch to dev
+# before merging it.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-development
+  cancel-in-progress: false
+
+jobs:
+  build:
+    uses: ./.github/workflows/build-images.yml
+    with:
+      ref: ${{ github.sha }}
+
+  deploy:
+    needs: build
+    uses: ./.github/workflows/deploy-dokploy.yml
+    with:
+      environment: development
+      ref: ${{ needs.build.outputs.sha }}
+      image-tag: ${{ needs.build.outputs.image-tag }}
+    secrets: inherit

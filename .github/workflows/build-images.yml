@@ -1,0 +1,81 @@
+name: Build container images
+
+# Reusable: builds the API, WebUI and Migrator images for one commit and pushes them to GHCR as
+# ghcr.io/<owner>/silverbridgeweb-<service>:sha-<commit>. Skips the build when the images already exist, so a
+# production release reuses exactly the images that were tested on dev.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit, branch or tag to build.
+        type: string
+        required: true
+    outputs:
+      image-tag:
+        description: The image tag (sha-<commit>).
+        value: ${{ jobs.build.outputs.image-tag }}
+      sha:
+        description: The full commit SHA that was built.
+        value: ${{ jobs.build.outputs.sha }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      image-tag: ${{ steps.meta.outputs.image-tag }}
+      sha: ${{ steps.meta.outputs.sha }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Work out image names
+        id: meta
+        run: |
+          sha="$(git rev-parse HEAD)"
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "image-tag=sha-${sha}" >> "$GITHUB_OUTPUT"
+          echo "repository-prefix=${owner}/silverbridgeweb" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check for existing images
+        id: existing
+        run: |
+          for service in api webui migrator; do
+            if ! docker manifest inspect "ghcr.io/${{ steps.meta.outputs.repository-prefix }}-${service}:${{ steps.meta.outputs.image-tag }}" > /dev/null 2>&1; then
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "Images for ${{ steps.meta.outputs.image-tag }} already exist; skipping the build."
+          echo "build=false" >> "$GITHUB_OUTPUT"
+
+      - name: Setup .NET
+        if: steps.existing.outputs.build == 'true'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.x.x
+
+      - name: Build and push images
+        if: steps.existing.outputs.build == 'true'
+        run: |
+          publish() {
+            dotnet publish "$1" --configuration Release -t:PublishContainer \
+              -p:ContainerRegistry=ghcr.io \
+              -p:ContainerRepository="${{ steps.meta.outputs.repository-prefix }}-$2" \
+              -p:ContainerImageTags="${{ steps.meta.outputs.image-tag }}" \
+              "${@:3}"
+          }
+          publish src/Backend/API/SilverbridgeWeb.Api/SilverbridgeWeb.Api.csproj api
+          publish src/Frontend/SilverbridgeWeb.WebUI/SilverbridgeWeb.WebUI.csproj webui
+          publish src/Backend/SilverbridgeWeb.Migrator/SilverbridgeWeb.Migrator.csproj migrator -p:EnableSdkContainerSupport=true

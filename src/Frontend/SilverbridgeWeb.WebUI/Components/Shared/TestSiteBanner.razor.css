@@ -1,0 +1,23 @@
+.test-site-banner {
+    align-items: center;
+    background: var(--silverbridge-yellow);
+    color: var(--silverbridge-ink);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 0.875rem;
+    gap: 0.5rem;
+    justify-content: center;
+    padding: 0.5rem 1rem;
+    text-align: center;
+}
+
+.test-site-banner a {
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.test-site-banner a:focus-visible {
+    outline: 3px solid var(--silverbridge-ink);
+    outline-offset: 2px;
+}

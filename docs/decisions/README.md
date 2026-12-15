@@ -13,3 +13,4 @@ Format: **Status**, **Context**, **Decision**, **Consequences**. To add one, cop
 | [0005](0005-per-module-outbox-inbox-idempotency.md) | Per-module outbox/inbox with idempotent handlers | Accepted |
 | [0006](0006-migrator-runs-migrations.md) | A separate migrator applies migrations | Accepted |
 | [0007](0007-webui-relays-webhooks.md) | The WebUI relays external webhooks to the private API | Accepted |
+| [0008](0008-dokploy-vps-deployment.md) | Deploy to VPSs with Dokploy, keeping Aspire as the model | Accepted |

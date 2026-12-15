@@ -2,6 +2,8 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+		<!-- Lifts the vulnerable transitive Microsoft.Bcl.Cryptography (see Directory.Packages.props). -->
+		<PackageReference Include="Microsoft.Bcl.Cryptography" />
 		<PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" />
 		<PackageReference Include="Aspire.StackExchange.Redis.DistributedCaching" />
 		<PackageReference Include="EFCore.NamingConventions" />

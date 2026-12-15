@@ -166,7 +166,9 @@ docs/                               # Reference documentation
 
 ## Deployment
 
-The app is deployed to **Azure Container Apps** using the Aspire CLI:
+The dev site (`dev.silverbridgeharps.club`) runs on a VPS with Dokploy. Every push to `main` deploys a Docker Compose file generated from the AppHost. Production moves there at the cutover and is then released from GitHub Releases. See [docs/deployment.md](docs/deployment.md).
+
+Until then, production is deployed to **Azure Container Apps** using the Aspire CLI:
 
 ```bash
 aspire deploy --apphost ./src/Aspire/SilverbridgeWeb.AppHost/SilverbridgeWeb.AppHost.csproj

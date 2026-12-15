@@ -1,0 +1,15 @@
+@using Microsoft.Extensions.Options
+@using SilverbridgeWeb.WebUI.Services.Site
+@inject IOptions<SiteOptions> SiteOptions
+
+@if (SiteOptions.Value.IsTestSite)
+{
+    <div class="test-site-banner" role="note" aria-label="Test site notice">
+        <MudIcon Icon="@Icons.Material.Filled.Science" Size="Size.Small" aria-hidden="true" />
+        <span>
+            <strong>Test site.</strong>
+            Changes here are not real and may be reset. The club website is
+            <a href="https://silverbridgeharps.club">silverbridgeharps.club</a>.
+        </span>
+    </div>
+}
