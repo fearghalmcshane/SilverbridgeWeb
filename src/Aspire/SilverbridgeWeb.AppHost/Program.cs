@@ -142,12 +142,16 @@ IResourceBuilder<DotnetProjectResource> webUi = builder.AddDotnetProject("silver
     .WithHttpHealthCheck("/health")
     .WithReference(api)
     .WaitFor(api)
-    // Data protection keys live in Redis so sign-in cookies survive redeploys and restarts.
-    .WithReference(redis)
-    .WaitFor(redis)
     .WithEnvironment("Clerk__Authority", clerkAuthority)
     .WithEnvironment("Clerk__ClientId", clerkClientId)
     .WithEnvironment("Clerk__ClientSecret", clerkClientSecret);
+
+// Data protection keys live in Redis so sign-in cookies survive redeploys and restarts. Not on Azure Container Apps:
+// that deploy sets no fixed redis-password, and Redis rejected the WebUI's password, so every page returned a 500.
+if (publishToCompose || !builder.ExecutionContext.IsPublishMode)
+{
+    webUi.WithReference(redis).WaitFor(redis);
+}
 
 if (publishToCompose)
 {
