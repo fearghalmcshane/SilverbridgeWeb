@@ -197,7 +197,7 @@ public sealed class TeamTallyWebhookPostgreSqlTests
             .SqlQuery<int>($"SELECT attempt_count AS \"Value\" FROM matches.outbox_messages WHERE id = {replayMessageId}")
             .SingleAsync(cancellationToken));
 
-        await verifyDatabase.Database.ExecuteSqlInterpolatedAsync(
+        await verifyDatabase.Database.ExecuteSqlAsync(
             $"UPDATE matches.outbox_messages SET attempt_count = 0, next_attempt_on_utc = NULL, exhausted_on_utc = NULL, error = NULL WHERE id = {replayMessageId}",
             cancellationToken);
         eventBus.ShouldFail = false;
@@ -215,7 +215,7 @@ public sealed class TeamTallyWebhookPostgreSqlTests
         DateTime scheduledRetry = DateTime.UtcNow.AddSeconds(-1);
         scheduledRetry = scheduledRetry.AddTicks(-(scheduledRetry.Ticks % 10));
         const string preCancellationError = "prior retry error";
-        await verifyDatabase.Database.ExecuteSqlInterpolatedAsync(
+        await verifyDatabase.Database.ExecuteSqlAsync(
             $"UPDATE matches.outbox_messages SET attempt_count = 2, next_attempt_on_utc = {scheduledRetry}, exhausted_on_utc = NULL, error = {preCancellationError}, processed_on_utc = NULL WHERE id = {cancellationMessageId}",
             cancellationToken);
 
