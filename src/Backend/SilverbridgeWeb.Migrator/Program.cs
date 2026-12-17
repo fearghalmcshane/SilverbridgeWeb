@@ -9,6 +9,7 @@ using SilverbridgeWeb.Modules.Events.Infrastructure.Database;
 using SilverbridgeWeb.Modules.News.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Matches.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Payments.Infrastructure.Database;
+using SilverbridgeWeb.Modules.Social.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Users.Application;
 using SilverbridgeWeb.Modules.Ticketing.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Users.Infrastructure;
@@ -72,6 +73,12 @@ builder.Services.AddDbContext<PaymentsDbContext>(options =>
     options
         .UseNpgsql(connectionString, npgsql =>
             npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, "payments"))
+        .UseSnakeCaseNamingConvention());
+
+builder.Services.AddDbContext<SocialDbContext>(options =>
+    options
+        .UseNpgsql(connectionString, npgsql =>
+            npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, "social"))
         .UseSnakeCaseNamingConvention());
 
 await builder.Build().RunAsync();

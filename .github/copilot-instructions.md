@@ -2,7 +2,7 @@
 
 **The full agent guide is [`AGENTS.md`](../AGENTS.md)** at the repository root. Nested `AGENTS.md` files under `src/Backend/Modules`, `src/Backend/Common`, `src/Frontend/SilverbridgeWeb.WebUI`, `src/Aspire`, and `test` add area-specific rules, and the reference docs are in [`docs/`](../docs/README.md). Copilot in VS Code and the Copilot CLI read `AGENTS.md` automatically. This file keeps a short summary for surfaces that only read `copilot-instructions.md`, such as Copilot code review on github.com.
 
-.NET 11 modular monolith (ASP.NET Core Minimal APIs) + Blazor Interactive Server WebUI (MudBlazor), PostgreSQL schema-per-module, Redis, Azure Blob, Clerk auth, Aspire → Azure Container Apps. Modules: Attendance, Bookings, Events, Foireann, Matches, News, Payments, Ticketing, Users.
+.NET 11 modular monolith (ASP.NET Core Minimal APIs) + Blazor Interactive Server WebUI (MudBlazor), PostgreSQL schema-per-module, Redis, Azure Blob, Clerk auth, Aspire → Azure Container Apps. Modules: Attendance, Bookings, Events, Foireann, Matches, News, Payments, Social, Ticketing, Users.
 
 ## Rules to enforce (including in code review)
 

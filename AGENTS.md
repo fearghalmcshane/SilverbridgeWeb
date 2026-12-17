@@ -18,7 +18,7 @@ dotnet test --project <project> --filter-class "*SomeTestClass"  # one class (--
 ```
 
 - `global.json` puts `dotnet test` in **Microsoft Testing Platform** mode: use `--project` and the xUnit MTP filters (`--filter-class`, `--filter-method`, `--filter-not-namespace`). The VSTest-style `--filter` expression also works but cannot be combined with them, so prefer the simple filters. Exit code 8 = the project ran zero tests.
-- Integration tests (Matches, News, Payments) use Testcontainers PostgreSQL — **Docker must be running**.
+- Integration tests (Matches, News, Payments, Social) use Testcontainers PostgreSQL — **Docker must be running**.
 - Browser tests (Playwright) need Chromium once per build output: `pwsh src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests/bin/Debug/net11.0/playwright.ps1 install chromium`.
 - Aspire CLI: `aspire start`, `aspire describe`, `aspire logs <resource>`, `aspire otel logs`. The Aspire MCP server is registered in `.mcp.json`; see the `aspire` skill.
 - Full testing guide: [docs/testing.md](docs/testing.md).
@@ -30,7 +30,7 @@ Background sessions run in separate git worktrees. In a new worktree: `dotnet re
 ## Architecture (summary)
 
 - **Runtime topology** (`src/Aspire/SilverbridgeWeb.AppHost/Program.cs`): `silverbridgeweb-migrator` applies every module's EF migrations, then exits; `silverbridgeweb-api` (private) `WaitForCompletion`s it — **the API never migrates on startup**. `silverbridgeweb-webui` is the only external endpoint; it calls the API via typed clients (`https+http://silverbridgeweb-api/`) and relays external webhooks to it.
-- **Modules** (`src/Backend/Modules/<Name>/`): Attendance, Bookings, Events, Foireann, Matches, News, Payments, Ticketing, Users. Each is Clean Architecture: `Domain` ← `Application` ← `Infrastructure` / `Presentation`, plus `IntegrationEvents`. Foireann is an external-API integration with no Domain or database.
+- **Modules** (`src/Backend/Modules/<Name>/`): Attendance, Bookings, Events, Foireann, Matches, News, Payments, Social, Ticketing, Users. Each is Clean Architecture: `Domain` ← `Application` ← `Infrastructure` / `Presentation`, plus `IntegrationEvents`. Foireann is an external-API integration with no Domain or database.
 - **CQRS** via the custom `ISender`/`MessageDispatcher` in `Common.Application` (**not MediatR**). Everything returns `Result` / `Result<T>`; endpoints finish with `result.Match(Results.Ok, ApiResults.Problem)`.
 - **Endpoints**: one `internal sealed` class per endpoint implementing `IEndpoint` in `Presentation/<Feature>/`, auto-mapped by `app.MapEndpoints()`.
 - **Persistence**: one `<Module>DbContext` per module with its own PostgreSQL schema (`Schemas.cs`, `HasDefaultSchema`) in the single `silverbridgeDb` database.

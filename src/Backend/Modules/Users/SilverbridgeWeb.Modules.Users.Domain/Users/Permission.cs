@@ -37,6 +37,9 @@ public sealed class Permission
     public static readonly Permission ReadPayments = new("payments:read");
     public static readonly Permission RefundPayments = new("payments:refund");
     public static readonly Permission ManagePayments = new("payments:manage");
+    public static readonly Permission ReadSocialPosts = new("social:read");
+    public static readonly Permission WriteSocialPosts = new("social:write");
+    public static readonly Permission ApproveSocialPosts = new("social:approve");
 
     public Permission(string code)
     {

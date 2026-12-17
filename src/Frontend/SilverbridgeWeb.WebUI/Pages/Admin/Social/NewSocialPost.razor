@@ -1,0 +1,175 @@
+@page "/admin/social/new"
+@attribute [Authorize]
+@inject SocialApiClient SocialApiClient
+@inject UsersApiClient UsersApiClient
+@inject NavigationManager Navigation
+
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Authorization
+
+<PageTitle>New social post - Silverbridge Harps GAC</PageTitle>
+
+<div class="new-social-post-page">
+    <MudContainer MaxWidth="MaxWidth.Medium">
+        <PageHeader Eyebrow="Social posts"
+                    Title="New post"
+                    Description="Give the facts in your own words. A draft is written for each channel, and you review it before anything is used." />
+
+        @if (_checkingAccess)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Checking your access" />
+        }
+        else if (!_canWrite)
+        {
+            <StatePanel Title="Access unavailable"
+                        Description="You do not have permission to create social posts."
+                        Icon="@Icons.Material.Outlined.Lock"
+                        IconColor="Color.Error"
+                        Role="alert" />
+        }
+        else
+        {
+            <div class="new-social-post-form">
+                <MudTextField T="string" @bind-Value="_brief" Label="What do you want to say?" Variant="Variant.Outlined"
+                              Lines="6" MaxLength="MaxBriefLength" Counter="MaxBriefLength" Immediate="true"
+                              HelperText="Include the names, scores, dates and times. The draft should only use what you write here." />
+
+                <fieldset>
+                    <legend>Where will it be posted?</legend>
+                    @foreach (SocialChannel channel in Enum.GetValues<SocialChannel>())
+                    {
+                        <MudCheckBox T="bool" Value="@_channels.Contains(channel)" ValueChanged="@(isOn => SetChannel(channel, isOn))"
+                                     Label="@channel.ToString()" Color="Color.Primary" />
+                    }
+                </fieldset>
+
+                <div>
+                    <label class="new-social-post-form__label" for="social-photo">
+                        Photo @(_channels.Contains(SocialChannel.Instagram) ? "(needed for Instagram)" : "(optional)")
+                    </label>
+                    <InputFile id="social-photo" OnChange="PhotoSelectedAsync" accept="image/jpeg,image/png,image/webp"
+                               aria-describedby="social-photo-help" />
+                    <MudText id="social-photo-help" Typo="Typo.caption" Color="Color.Secondary">
+                        JPG, PNG or WebP. Location details are removed. The photo isn't sent to the AI.
+                    </MudText>
+                    @if (_jpeg is not null)
+                    {
+                        <img class="new-social-post-form__preview" src="@($"data:image/jpeg;base64,{Convert.ToBase64String(_jpeg)}")" alt="The photo you chose" />
+                        <MudTextField T="string" @bind-Value="_altText" Label="Describe the photo" Variant="Variant.Outlined" Immediate="true"
+                                      MaxLength="500" HelperText="For people who can't see it, for example: The under-12s lifting the cup." />
+                    }
+                </div>
+
+                @if (_error is not null)
+                {
+                    <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>
+                }
+
+                <div class="new-social-post-form__actions">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsComplete || _isBusy)" OnClick="CreateAsync">
+                        Write drafts
+                    </MudButton>
+                    <MudButton Href="/admin/social" Variant="Variant.Text">Cancel</MudButton>
+                </div>
+            </div>
+        }
+    </MudContainer>
+</div>
+
+@code {
+    private const int MaxBriefLength = 4000;
+    private const int MaxPhotoPixels = 1440;
+    private const long MaxPhotoBytes = 5 * 1024 * 1024;
+    private const string PhotoError = "We could not read that photo. Try another one, saved as JPG or PNG.";
+
+    private readonly HashSet<SocialChannel> _channels = [SocialChannel.Facebook];
+    private string? _brief;
+    private string? _altText;
+    private byte[]? _jpeg;
+    private string? _error;
+    private bool _checkingAccess = true;
+    private bool _canWrite;
+    private bool _isBusy;
+
+    private bool IsComplete =>
+        !string.IsNullOrWhiteSpace(_brief) &&
+        _channels.Count > 0 &&
+        (_jpeg is null ? !_channels.Contains(SocialChannel.Instagram) : !string.IsNullOrWhiteSpace(_altText));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            UserPermissionsResponse? permissions = await UsersApiClient.GetPermissionsAsync();
+            _canWrite = permissions?.Permissions.Contains(AppPermissions.WriteSocialPosts) ?? false;
+        }
+        catch (HttpRequestException)
+        {
+            _canWrite = false;
+        }
+        finally
+        {
+            _checkingAccess = false;
+        }
+    }
+
+    private void SetChannel(SocialChannel channel, bool isOn)
+    {
+        if (isOn)
+        {
+            _channels.Add(channel);
+        }
+        else
+        {
+            _channels.Remove(channel);
+        }
+    }
+
+    private async Task PhotoSelectedAsync(InputFileChangeEventArgs args)
+    {
+        _error = null;
+        _jpeg = null;
+        _isBusy = true;
+
+        try
+        {
+            // The browser redraws the photo as a JPEG (the only format Instagram accepts), which also drops its
+            // location data and shrinks it.
+            IBrowserFile jpeg = await args.File.RequestImageFileAsync("image/jpeg", MaxPhotoPixels, MaxPhotoPixels);
+            await using Stream stream = jpeg.OpenReadStream(MaxPhotoBytes);
+            using MemoryStream content = new();
+            await stream.CopyToAsync(content);
+
+            _jpeg = content.Length > 0 ? content.ToArray() : null;
+            _error = _jpeg is null ? PhotoError : null;
+        }
+        catch (Exception exception) when (exception is IOException or JSException or OperationCanceledException)
+        {
+            _error = PhotoError;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task CreateAsync()
+    {
+        _error = null;
+        _isBusy = true;
+
+        try
+        {
+            Guid id = await SocialApiClient.CreateRequestAsync(_brief!, _channels, _jpeg, _altText);
+            Navigation.NavigateTo($"/admin/social/{id}");
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = exception.StatusCode is null ? "We could not save the post. Please try again shortly." : exception.Message;
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

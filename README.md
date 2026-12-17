@@ -111,6 +111,7 @@ The application is a **modular monolith** with a vertical slice architecture ins
 | **News**       | News and announcements                     |
 | **Matches**    | Completed match capture from Team Tally    |
 | **Payments**   | Card and Direct Debit payments via Stripe  |
+| **Social**     | Drafts and approval of social media posts  |
 | **Foireann**   | Integration with the Foireann GAA platform |
 
 Each module follows **Clean Architecture** (Domain ← Application ← Infrastructure, Presentation, plus an `IntegrationEvents` contract project). Requests go through a custom CQRS dispatcher (`ISender`, not MediatR). Each module owns a PostgreSQL schema. Modules never reference each other; they communicate only through integration events, using a per-module outbox and inbox. Architecture tests enforce these boundaries.

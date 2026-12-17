@@ -11,6 +11,7 @@ There is one page per backend module in `src/Backend/Modules/<Name>/`. Each page
 | [Matches](matches.md) | Captures Team Tally `match.completed` webhooks idempotently | `matches` | `MatchCompleted` | None |
 | [News](news.md) | Articles, categories and media in Blob storage; draft match reports created automatically | `news` | `ArticlePublished` (no consumers yet) | `MatchCompleted` (Matches) |
 | [Payments](payments.md) | Stripe Checkout payments, subscriptions and refunds, with a webhook inbox and reconciliation | `payments` | `PaymentSucceeded/Failed/Expired/Refunded/RefundFailed`, `SubscriptionActivated/Cancelled/PaymentSucceeded/PaymentFailed` (no consumers yet) | `UserRegistered`, `UserProfileUpdated` (Users); `PaymentRequested`, `PaymentRequestCancelled`, `RefundRequested`, `SubscriptionCancellationRequested` (any requesting module; none publishes them yet) |
+| [Social](social.md) | AI drafts of social media posts, with editing and approval. Publishes nothing. | `social` | None | None |
 | [Ticketing](ticketing.md) | Carts, orders (fake payment) and ticket issuing | `ticketing` | `TicketIssued`, `OrderCreated`, `TicketArchived`, `TicketTypeSoldOut` | `UserRegistered`, `UserProfileUpdated` (Users); `EventPublished`, `TicketTypePriceChanged` (Events) |
 | [Users](users.md) | Users, roles and permissions synced from Clerk; source of the permission claims | `users` | `UserRegistered`, `UserProfileUpdated` | None |
 

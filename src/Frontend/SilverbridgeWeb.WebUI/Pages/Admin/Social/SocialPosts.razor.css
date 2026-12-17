@@ -1,0 +1,36 @@
+.social-posts-page {
+    padding-block: 2rem 4rem;
+}
+
+.social-posts-list {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    list-style: none;
+    margin: 1rem 0 0;
+    padding: 0;
+}
+
+.social-posts-list li {
+    background: var(--mud-palette-surface);
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 1rem;
+    padding: 1rem 1.25rem;
+}
+
+.social-posts-list a {
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--mud-palette-text-primary);
+    display: -webkit-box;
+    font-weight: 600;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.social-posts-list__channels {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+}

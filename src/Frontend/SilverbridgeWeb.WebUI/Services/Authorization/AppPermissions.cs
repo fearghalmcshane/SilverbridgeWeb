@@ -11,4 +11,7 @@ internal static class AppPermissions
     public const string ReadPayments = "payments:read";
     public const string RefundPayments = "payments:refund";
     public const string ManagePayments = "payments:manage";
+    public const string ReadSocialPosts = "social:read";
+    public const string WriteSocialPosts = "social:write";
+    public const string ApproveSocialPosts = "social:approve";
 }
