@@ -62,6 +62,7 @@ graph TB
             News["News"]
             Matches["Matches"]
             Payments["Payments"]
+            Social["Social"]
             FoireannMod["Foireann"]
         end
     end

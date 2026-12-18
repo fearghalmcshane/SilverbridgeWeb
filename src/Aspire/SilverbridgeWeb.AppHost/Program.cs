@@ -157,6 +157,37 @@ if (publishToCompose || !builder.ExecutionContext.IsPublishMode)
     webUi.WithReference(redis).WaitFor(redis);
 }
 
+// The AI that drafts social posts. Nothing here can publish to Facebook or Instagram. Without it the Social module still
+// runs, and posts are written by hand. Locally it is opt-in (dotnet user-secrets set SocialDrafts ollama|openai):
+// - ollama: a local model in a container. The first start downloads about 3 GB.
+// - openai: OpenAI, with Parameters:social-ai-api-key and Parameters:social-ai-model in user secrets.
+// The Dokploy deploy always passes the key and model, which may be empty (see docs/deployment.md).
+string? socialDrafts = builder.ExecutionContext.IsPublishMode ? null : builder.Configuration["SocialDrafts"];
+
+if (string.Equals(socialDrafts, "ollama", StringComparison.OrdinalIgnoreCase))
+{
+    const string model = "gemma3:4b";
+
+    IResourceBuilder<ContainerResource> ollama = builder.AddContainer("ollama", "ollama/ollama", "0.40.22")
+        .WithVolume("silverbridgeweb-ollama", "/root/.ollama")
+        .WithHttpEndpoint(targetPort: 11434)
+        .WithEntrypoint("/bin/sh")
+        .WithArgs("-c", $"ollama serve & until ollama list > /dev/null 2>&1; do sleep 1; done; ollama pull {model}; wait");
+
+    // No WaitFor: the API must work while the model is still downloading. Ollama ignores the key.
+    api.WithEnvironment("Social__Drafting__Endpoint", ReferenceExpression.Create($"{ollama.GetEndpoint("http")}/v1"))
+        .WithEnvironment("Social__Drafting__ApiKey", "ollama")
+        .WithEnvironment("Social__Drafting__Model", model)
+        // A small model keeps closer to the facts when it is less inventive, and needs no room to reason.
+        .WithEnvironment("Social__Drafting__Temperature", "0.3")
+        .WithEnvironment("Social__Drafting__MaxOutputTokens", "500");
+}
+else if (publishToCompose || string.Equals(socialDrafts, "openai", StringComparison.OrdinalIgnoreCase))
+{
+    api.WithEnvironment("Social__Drafting__ApiKey", builder.AddParameter("social-ai-api-key", secret: true))
+        .WithEnvironment("Social__Drafting__Model", builder.AddParameter("social-ai-model"));
+}
+
 if (publishToCompose)
 {
     // "true" on the dev site: shows the test-site banner and asks search engines not to index it.

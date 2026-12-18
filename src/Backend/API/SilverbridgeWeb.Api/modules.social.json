@@ -1,0 +1,8 @@
+{
+  "Social": {
+    "Drafting": {
+      "IntervalInSeconds": 5,
+      "TimeoutInSeconds": 150
+    }
+  }
+}

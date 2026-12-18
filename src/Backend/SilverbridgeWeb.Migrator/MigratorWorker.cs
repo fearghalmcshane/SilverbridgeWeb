@@ -6,6 +6,7 @@ using SilverbridgeWeb.Modules.Events.Infrastructure.Database;
 using SilverbridgeWeb.Modules.News.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Matches.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Payments.Infrastructure.Database;
+using SilverbridgeWeb.Modules.Social.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Ticketing.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Users.Infrastructure.Database;
 
@@ -34,6 +35,7 @@ internal sealed partial class MigratorWorker(
             await MigrateAsync<NewsDbContext>(stoppingToken);
             await MigrateAsync<MatchesDbContext>(stoppingToken);
             await MigrateAsync<PaymentsDbContext>(stoppingToken);
+            await MigrateAsync<SocialDbContext>(stoppingToken);
 
             ClerkUserBackfillSummary summary = await clerkUserBackfillService.BackfillAsync(stoppingToken);
             if (summary.IsSkipped)

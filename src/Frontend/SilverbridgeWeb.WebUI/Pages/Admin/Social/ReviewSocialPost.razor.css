@@ -1,0 +1,52 @@
+.review-social-post-page {
+    padding-block: 2rem 4rem;
+}
+
+.review-brief__text {
+    border-inline-start: 4px solid var(--mud-palette-secondary);
+    margin-block: 0.5rem;
+    overflow-wrap: anywhere;
+    padding-inline-start: 1rem;
+    white-space: pre-wrap;
+}
+
+.review-posts {
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1.5rem;
+}
+
+.review-post {
+    background: var(--mud-palette-surface);
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 1rem;
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.25rem;
+}
+
+.review-post__header {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.review-post__header h2 {
+    font-size: 1.25rem;
+    margin: 0;
+}
+
+.review-post img {
+    border-radius: 0.75rem;
+    max-height: 24rem;
+    max-width: 100%;
+}
+
+.review-post__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}

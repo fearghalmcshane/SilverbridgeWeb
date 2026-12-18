@@ -1,0 +1,108 @@
+@page "/admin/social"
+@attribute [Authorize]
+@inject SocialApiClient SocialApiClient
+@inject UsersApiClient UsersApiClient
+
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Authorization
+
+<PageTitle>Social posts - Silverbridge Harps GAC</PageTitle>
+
+<div class="social-posts-page">
+    <MudContainer MaxWidth="MaxWidth.Medium">
+        <PageHeader Eyebrow="Administration"
+                    Title="Social posts"
+                    Description="Describe what you want to say, then review a draft for each channel.">
+            <Actions>
+                @if (_canWrite)
+                {
+                    <MudButton Href="/admin/social/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">
+                        New post
+                    </MudButton>
+                }
+            </Actions>
+        </PageHeader>
+
+        @if (_loading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading social posts" />
+        }
+        else if (_hasError)
+        {
+            <StatePanel Title="Social posts unavailable"
+                        Description="We could not load the posts. Please try again shortly."
+                        Icon="@Icons.Material.Outlined.ErrorOutline"
+                        IconColor="Color.Error"
+                        Role="alert" />
+        }
+        else if (!_canRead)
+        {
+            <StatePanel Title="Access unavailable"
+                        Description="You do not have permission to access this page."
+                        Icon="@Icons.Material.Outlined.Lock"
+                        IconColor="Color.Error"
+                        Role="alert" />
+        }
+        else if (_requests is not { Count: > 0 })
+        {
+            <StatePanel Title="No posts yet"
+                        Description="Create a post to get a draft for Facebook, Instagram or WhatsApp."
+                        Icon="@Icons.Material.Outlined.Campaign" />
+        }
+        else
+        {
+            <SocialPublishingNotice />
+            <ul class="social-posts-list">
+                @foreach (SocialPostRequestResponse request in _requests)
+                {
+                    <li>
+                        <a href="/admin/social/@request.Id">@request.Brief</a>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            @ClubTime.ToLocal(request.CreatedAtUtc).ToString("d MMM yyyy HH:mm", System.Globalization.CultureInfo.GetCultureInfo("en-GB")) · @request.RequestedByName
+                        </MudText>
+                        <div class="social-posts-list__channels">
+                            @foreach (SocialPostResponse post in request.Posts)
+                            {
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                                         Color="@SocialPostDisplay.ColorFor(post.Status)" Icon="@SocialPostDisplay.IconFor(post.Channel)">
+                                    @post.Channel: @SocialPostDisplay.LabelFor(post.Status)
+                                </MudChip>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+    </MudContainer>
+</div>
+
+@code {
+    private IReadOnlyList<SocialPostRequestResponse>? _requests;
+    private bool _loading = true;
+    private bool _hasError;
+    private bool _canRead;
+    private bool _canWrite;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            UserPermissionsResponse? permissions = await UsersApiClient.GetPermissionsAsync();
+            _canRead = permissions?.Permissions.Contains(AppPermissions.ReadSocialPosts) ?? false;
+            _canWrite = permissions?.Permissions.Contains(AppPermissions.WriteSocialPosts) ?? false;
+
+            if (_canRead)
+            {
+                _requests = await SocialApiClient.GetRequestsAsync();
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _hasError = true;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

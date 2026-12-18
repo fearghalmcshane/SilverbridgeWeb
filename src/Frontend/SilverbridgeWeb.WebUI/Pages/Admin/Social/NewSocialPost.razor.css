@@ -1,0 +1,44 @@
+.new-social-post-page {
+    padding-block: 2rem 4rem;
+}
+
+.new-social-post-form {
+    display: grid;
+    gap: 1.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1.5rem;
+}
+
+fieldset {
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    margin: 0;
+    padding: 0;
+}
+
+legend,
+.new-social-post-form__label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.new-social-post-form ::deep input[type="file"] {
+    max-width: 100%;
+}
+
+.new-social-post-form__preview {
+    border-radius: 0.75rem;
+    display: block;
+    margin-block: 1rem;
+    max-height: 20rem;
+    max-width: 100%;
+}
+
+.new-social-post-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}

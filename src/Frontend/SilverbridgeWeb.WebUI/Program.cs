@@ -71,6 +71,15 @@ builder.Services.AddHttpClient<PaymentsApiClient>(client =>
 })
 .AddHttpMessageHandler<AuthorizationHandler>();
 
+#pragma warning disable EXTEXP0001 // A retried upload would create the same post twice.
+builder.Services.AddHttpClient<SocialApiClient>(client =>
+{
+    client.BaseAddress = new("https+http://silverbridgeweb-api/");
+})
+.AddHttpMessageHandler<AuthorizationHandler>()
+.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+
 #pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is experimental but is the documented way to opt a client out of retries that are unsafe for streamed upload content.
 builder.Services.AddHttpClient<NewsApiClient>(client =>
 {

@@ -1,0 +1,349 @@
+@page "/admin/social/{Id:guid}"
+@attribute [Authorize]
+@implements IDisposable
+@inject SocialApiClient SocialApiClient
+@inject UsersApiClient UsersApiClient
+@inject IJSRuntime JS
+
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Authorization
+
+<PageTitle>Review social post - Silverbridge Harps GAC</PageTitle>
+
+<div class="review-social-post-page">
+    <MudContainer MaxWidth="MaxWidth.Medium">
+        <PageHeader Eyebrow="Social posts"
+                    Title="Review post"
+                    Description="Check the names, scores and dates against what was asked for. Drafts can contain mistakes.">
+            <Actions>
+                <MudButton Href="/admin/social" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">All posts</MudButton>
+            </Actions>
+        </PageHeader>
+
+        @if (_loading)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading the post" />
+        }
+        else if (_request is null)
+        {
+            <StatePanel Title="Post unavailable"
+                        Description="@(_loadError ?? "This post does not exist, or you do not have permission to see it.")"
+                        Icon="@Icons.Material.Outlined.ErrorOutline"
+                        IconColor="Color.Error"
+                        Role="alert" />
+        }
+        else
+        {
+            <SocialPublishingNotice />
+
+            <section>
+                <SectionHeader Title="What was asked for" />
+                <p class="review-brief__text">@_request.Brief</p>
+                <MudText Typo="Typo.caption" Color="Color.Secondary">@_request.RequestedByName · @Format(_request.CreatedAtUtc)</MudText>
+            </section>
+
+            <div class="review-posts">
+                @foreach (SocialPostResponse post in _request.Posts)
+                {
+                    <article class="review-post" @key="post.Id">
+                        <div class="review-post__header">
+                            <MudIcon Icon="@SocialPostDisplay.IconFor(post.Channel)" aria-hidden="true" />
+                            <h2>@post.Channel</h2>
+                            <span role="status">
+                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@SocialPostDisplay.ColorFor(post.Status)">
+                                    @SocialPostDisplay.LabelFor(post.Status)
+                                </MudChip>
+                            </span>
+                        </div>
+
+                        @if (_imageSource is not null)
+                        {
+                            <img src="@_imageSource" alt="@_request.ImageAltText" />
+                        }
+
+                        @if (post.Status == SocialPostStatus.Drafting)
+                        {
+                            <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@($"Writing the {post.Channel} draft")" />
+                            <MudText Typo="Typo.body2">This can take a minute or two. You can leave the page and come back.</MudText>
+                        }
+
+                        @if (post.DraftError is not null)
+                        {
+                            <MudAlert Severity="@(post.Status == SocialPostStatus.Drafting ? Severity.Warning : Severity.Error)" Dense="true">
+                                @post.DraftError @(post.Status == SocialPostStatus.Drafting ? "Trying again." : string.Empty)
+                            </MudAlert>
+                        }
+
+                        <MudTextField T="string" Value="@TextOf(post)" ValueChanged="@(text => Edit(post, text))" Immediate="true"
+                                      Label="@($"{post.Channel} text")" Variant="Variant.Outlined" Lines="4" Sizing="InputSizing.Auto"
+                                      Counter="post.MaxLength" MaxLength="post.MaxLength" ReadOnly="@(!_canWrite || _isBusy)" />
+
+                        @if (post is { Status: SocialPostStatus.Approved, ApprovedAtUtc: not null })
+                        {
+                            <MudText Typo="Typo.body2">
+                                Approved by @post.ApprovedByName, @Format(post.ApprovedAtUtc.Value). Changing the text removes the approval.
+                            </MudText>
+                        }
+
+                        @if (_errors.TryGetValue(post.Id, out string? error))
+                        {
+                            <MudAlert Severity="Severity.Error" Dense="true" role="alert">@error</MudAlert>
+                        }
+
+                        <div class="review-post__actions">
+                            @if (_edits.TryGetValue(post.Id, out PostEdit? edit))
+                            {
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isBusy"
+                                           OnClick="@(() => RunAsync(post, () => SocialApiClient.EditPostAsync(post.Id, edit.Text, edit.Version), edit))">
+                                    Save changes
+                                </MudButton>
+                                <MudButton Variant="Variant.Text" Disabled="_isBusy" OnClick="@(() => Discard(post))">Discard changes</MudButton>
+                            }
+                            else
+                            {
+                                @if (_canApprove && post.Status == SocialPostStatus.Drafted)
+                                {
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isBusy"
+                                               OnClick="@(() => RunAsync(post, () => SocialApiClient.ApprovePostAsync(post.Id, post.Version)))">
+                                        Approve
+                                    </MudButton>
+                                }
+                                @if (post.Content.Length > 0)
+                                {
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy"
+                                               OnClick="@(() => CopyAsync(post))">
+                                        @(_copiedPostId == post.Id ? "Copied" : "Copy text")
+                                    </MudButton>
+                                }
+                                @if (_canWrite && post.Status != SocialPostStatus.Drafting)
+                                {
+                                    <MudButton Variant="Variant.Text" Disabled="_isBusy"
+                                               OnClick="@(() => RunAsync(post, () => SocialApiClient.RegenerateDraftAsync(post.Id, post.Version)))">
+                                        New draft
+                                    </MudButton>
+                                }
+                                @if (_canApprove && post.Status != SocialPostStatus.Rejected)
+                                {
+                                    <MudButton Variant="Variant.Text" Color="Color.Error" Disabled="_isBusy"
+                                               OnClick="@(() => RunAsync(post, () => SocialApiClient.RejectPostAsync(post.Id)))">
+                                        Reject
+                                    </MudButton>
+                                }
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </MudContainer>
+</div>
+
+@code {
+    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(3);
+
+    private readonly Dictionary<Guid, PostEdit> _edits = [];
+    private readonly Dictionary<Guid, string> _errors = [];
+    private readonly CancellationTokenSource _disposed = new();
+    private SocialPostRequestResponse? _request;
+    private string? _imageSource;
+    private string? _loadError;
+    private Guid? _copiedPostId;
+    private bool _loading = true;
+    private bool _isBusy;
+    private bool _canWrite;
+    private bool _canApprove;
+
+    private Guid? _loadedId;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            UserPermissionsResponse? permissions = await UsersApiClient.GetPermissionsAsync();
+            _canWrite = permissions?.Permissions.Contains(AppPermissions.WriteSocialPosts) ?? false;
+            _canApprove = permissions?.Permissions.Contains(AppPermissions.ApproveSocialPosts) ?? false;
+        }
+        catch (HttpRequestException)
+        {
+            // Without permissions the page is read-only. The request below reports the problem.
+        }
+    }
+
+    /// <remarks>
+    /// Blazor reuses this component when the address changes to another request, so everything from the previous one is
+    /// cleared before the new one loads.
+    /// </remarks>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_loadedId == Id)
+        {
+            return;
+        }
+
+        _loadedId = Id;
+        _request = null;
+        _imageSource = null;
+        _loadError = null;
+        _copiedPostId = null;
+        _edits.Clear();
+        _errors.Clear();
+        _loading = true;
+
+        Guid id = Id;
+        try
+        {
+            SocialPostRequestResponse? request = await SocialApiClient.GetRequestAsync(id);
+            string? imageSource = request is { HasImage: true }
+                ? $"data:image/jpeg;base64,{Convert.ToBase64String(await SocialApiClient.GetImageAsync(id))}"
+                : null;
+
+            // A newer address may have started its own load while this one waited.
+            if (id == Id)
+            {
+                _request = request;
+                _imageSource = imageSource;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            if (id == Id)
+            {
+                _loadError = "We could not load the post. Please try again shortly.";
+            }
+        }
+        finally
+        {
+            if (id == Id)
+            {
+                _loading = false;
+            }
+        }
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ = PollAsync();
+        }
+    }
+
+    private async Task PollAsync()
+    {
+        using PeriodicTimer timer = new(PollInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_disposed.Token))
+            {
+                await InvokeAsync(async () =>
+                {
+                    if (!_isBusy && _request?.Posts.Any(p => p.Status == SocialPostStatus.Drafting) == true)
+                    {
+                        await ReloadAsync();
+                        StateHasChanged();
+                    }
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was closed.
+        }
+    }
+
+    /// <returns>False when the request could not be loaded, so the page still shows what it had.</returns>
+    private async Task<bool> ReloadAsync()
+    {
+        try
+        {
+            SocialPostRequestResponse? request = await SocialApiClient.GetRequestAsync(Id, _disposed.Token);
+            _request = request ?? _request;
+            return request is not null;
+        }
+        catch (HttpRequestException)
+        {
+            // Keep showing what is already on the page; the next check tries again.
+            return false;
+        }
+    }
+
+    /// <param name="submitted">The edit being saved, removed once the page shows the saved text.</param>
+    private async Task RunAsync(SocialPostResponse post, Func<Task> action, PostEdit? submitted = null)
+    {
+        _isBusy = true;
+        _errors.Remove(post.Id);
+        _copiedPostId = null;
+        bool succeeded = false;
+
+        try
+        {
+            await action();
+            succeeded = true;
+        }
+        catch (HttpRequestException exception)
+        {
+            _errors[post.Id] = exception.StatusCode is null ? "That did not work. Please try again shortly." : exception.Message;
+        }
+
+        bool refreshed = await ReloadAsync();
+
+        if (succeeded && !refreshed)
+        {
+            _errors[post.Id] = "That worked, but the page could not show the latest version. Reload the page.";
+        }
+        else if (succeeded && submitted is not null && _edits.TryGetValue(post.Id, out PostEdit? current) && current == submitted)
+        {
+            _edits.Remove(post.Id);
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task CopyAsync(SocialPostResponse post)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", post.Content);
+            _copiedPostId = post.Id;
+        }
+        catch (JSException)
+        {
+            _errors[post.Id] = "We could not copy the text. Select it and copy it yourself.";
+        }
+    }
+
+    private string TextOf(SocialPostResponse post) => _edits.TryGetValue(post.Id, out PostEdit? edit) ? edit.Text : post.Content;
+
+    private void Edit(SocialPostResponse post, string? text)
+    {
+        if (string.Equals(text ?? string.Empty, post.Content, StringComparison.Ordinal))
+        {
+            _edits.Remove(post.Id);
+            return;
+        }
+
+        int version = _edits.TryGetValue(post.Id, out PostEdit? edit) ? edit.Version : post.Version;
+        _edits[post.Id] = new PostEdit(text ?? string.Empty, version);
+    }
+
+    private void Discard(SocialPostResponse post)
+    {
+        _edits.Remove(post.Id);
+        _errors.Remove(post.Id);
+    }
+
+    private static string Format(DateTime utc) =>
+        ClubTime.ToLocal(utc).ToString("d MMM yyyy HH:mm", System.Globalization.CultureInfo.GetCultureInfo("en-GB"));
+
+    public void Dispose()
+    {
+        _disposed.Cancel();
+        _disposed.Dispose();
+    }
+
+    /// <summary>Unsaved text and the version it was based on, so saving can't overwrite a change made in the meantime.</summary>
+    private sealed record PostEdit(string Text, int Version);
+}

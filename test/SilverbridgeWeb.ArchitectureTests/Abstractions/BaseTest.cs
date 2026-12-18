@@ -24,4 +24,6 @@ public abstract class BaseTest
 
     protected const string PaymentsNamespace = "SilverbridgeWeb.Modules.Payments";
     protected const string PaymentsIntegrationEventsNamespace = "SilverbridgeWeb.Modules.Payments.IntegrationEvents";
+
+    protected const string SocialNamespace = "SilverbridgeWeb.Modules.Social";
 }

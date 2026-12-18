@@ -49,7 +49,10 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
             Permission.DeleteBookings,
             Permission.ReadPayments,
             Permission.RefundPayments,
-            Permission.ManagePayments);
+            Permission.ManagePayments,
+            Permission.ReadSocialPosts,
+            Permission.WriteSocialPosts,
+            Permission.ApproveSocialPosts);
 
         builder
             .HasMany<Role>()
@@ -80,6 +83,9 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
                     CreateRolePermission(Role.CommunicationsOfficer, Permission.DeleteArticles),
                     CreateRolePermission(Role.CommunicationsOfficer, Permission.UploadArticleMedia),
                     CreateRolePermission(Role.CommunicationsOfficer, Permission.ModifyNewsCategories),
+                    CreateRolePermission(Role.CommunicationsOfficer, Permission.ReadSocialPosts),
+                    CreateRolePermission(Role.CommunicationsOfficer, Permission.WriteSocialPosts),
+                    CreateRolePermission(Role.CommunicationsOfficer, Permission.ApproveSocialPosts),
                     // Booking Administrator permissions
                     CreateRolePermission(Role.BookingAdministrator, Permission.ViewBookings),
                     CreateRolePermission(Role.BookingAdministrator, Permission.AddFacilities),
@@ -127,7 +133,10 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
                     CreateRolePermission(Role.Administrator, Permission.DeleteBookings),
                     CreateRolePermission(Role.Administrator, Permission.ReadPayments),
                     CreateRolePermission(Role.Administrator, Permission.RefundPayments),
-                    CreateRolePermission(Role.Administrator, Permission.ManagePayments));
+                    CreateRolePermission(Role.Administrator, Permission.ManagePayments),
+                    CreateRolePermission(Role.Administrator, Permission.ReadSocialPosts),
+                    CreateRolePermission(Role.Administrator, Permission.WriteSocialPosts),
+                    CreateRolePermission(Role.Administrator, Permission.ApproveSocialPosts));
             });
     }
 

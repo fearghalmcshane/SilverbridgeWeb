@@ -12,6 +12,7 @@ All modules share a single PostgreSQL database, the Aspire resource **`silverbri
 | Matches | `matches` | `MatchesDbContext` |
 | News | `news` | `NewsDbContext` |
 | Payments | `payments` | `PaymentsDbContext` |
+| Social | `social` | `SocialDbContext` |
 | Ticketing | `ticketing` | `TicketingDbContext` |
 | Users | `users` | `UsersDbContext` |
 | Foireann | none (no database) | none |
@@ -74,7 +75,7 @@ Source: [src/Backend/SilverbridgeWeb.Migrator](../../src/Backend/SilverbridgeWeb
 The API **never** applies migrations. The AppHost runs `silverbridgeweb-migrator` first, and the API `WaitForCompletion`s it.
 
 - [Program.cs](../../src/Backend/SilverbridgeWeb.Migrator/Program.cs) registers each DbContext with the same Npgsql options (schema-specific history table and snake_case). `UsersDbContext` is registered through `AddUsersModule`, which the Clerk backfill needs anyway.
-- [MigratorWorker.cs](../../src/Backend/SilverbridgeWeb.Migrator/MigratorWorker.cs) calls `MigrateAsync<TDbContext>()` in turn for Events, Users, Ticketing, Attendance, Bookings, News, Matches and Payments. Each call runs inside the provider's execution strategy. The worker then runs the Clerk user backfill and calls `StopApplication()`. Any exception fails the run, so the API doesn't start.
+- [MigratorWorker.cs](../../src/Backend/SilverbridgeWeb.Migrator/MigratorWorker.cs) calls `MigrateAsync<TDbContext>()` in turn for Events, Users, Ticketing, Attendance, Bookings, News, Matches, Payments and Social. Each call runs inside the provider's execution strategy. The worker then runs the Clerk user backfill and calls `StopApplication()`. Any exception fails the run, so the API doesn't start.
 - **Clerk backfill** ([ClerkUserBackfillService.cs](../../src/Backend/SilverbridgeWeb.Migrator/ClerkUserBackfillService.cs)) runs only when `Clerk:BackfillOnStartup` is true. The AppHost sets it to true in run mode and false in publish mode. It pages through the Clerk Backend API (`Clerk:ApiKey`, `Clerk:ApiBaseUrl`, default `https://api.clerk.com/v1/`) and sends `SyncUserFromClerkCommand` for each user. See [clerk.md](../integrations/clerk.md).
 
 A new module with a DbContext must be added to both files. See [modules.md](modules.md#adding-a-module-composition-roots).

@@ -6,9 +6,9 @@ name: Deploy to Dokploy
 # Each GitHub environment (development, production) needs:
 #   Secrets:   DOKPLOY_API_KEY, ASPIRE_SILVERBRIDGEDB_CONNECTION_STRING, ASPIRE_NEWSMEDIA_CONNECTION_STRING,
 #              ASPIRE_REDIS_PASSWORD, plus the ASPIRE_CLERK_*, ASPIRE_FOIREANN_*, ASPIRE_STRIPE_* and
-#              ASPIRE_TEAM_TALLY_* secrets the Azure deploy already uses.
+#              ASPIRE_TEAM_TALLY_* secrets the Azure deploy already uses. Optional: ASPIRE_SOCIAL_AI_API_KEY.
 #   Variables: DOKPLOY_URL, DOKPLOY_COMPOSE_ID, SITE_DOMAIN, TEST_SITE (true/false),
-#              CLERK_BACKFILL_ON_STARTUP (true/false).
+#              CLERK_BACKFILL_ON_STARTUP (true/false). Optional: SOCIAL_AI_MODEL.
 # See docs/deployment.md.
 
 on:
@@ -73,6 +73,8 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.ASPIRE_STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SIGNING_SECRET: ${{ secrets.ASPIRE_STRIPE_WEBHOOK_SIGNING_SECRET }}
           TEAM_TALLY_WEBHOOK_SIGNING_SECRET: ${{ secrets.ASPIRE_TEAM_TALLY_WEBHOOK_SIGNING_SECRET }}
+          SOCIAL_AI_API_KEY: ${{ secrets.ASPIRE_SOCIAL_AI_API_KEY }}
+          SOCIAL_AI_MODEL: ${{ vars.SOCIAL_AI_MODEL }}
         run: |
           set -euo pipefail
           env_file=./artifacts/compose/.env
@@ -100,6 +102,12 @@ jobs:
                       CLERK_CLIENT_SECRET CLERK_WEBHOOK_SIGNING_SECRET FOIREANN_PRIMARY_API_KEY FOIREANN_SECONDARY_API_KEY \
                       STRIPE_SECRET_KEY STRIPE_WEBHOOK_SIGNING_SECRET TEAM_TALLY_WEBHOOK_SIGNING_SECRET; do
             add "$name" "${!name}"
+          done
+
+          # Optional: without both, social posts are written by hand instead of drafted by OpenAI.
+          for name in SOCIAL_AI_API_KEY SOCIAL_AI_MODEL; do
+            if [[ "${!name}" == *"'"* ]]; then echo "::error::$name contains a single quote, which the .env file cannot hold."; exit 1; fi
+            printf "%s='%s'\n" "$name" "${!name}" >> "$env_file"
           done
 
           if (( ${#missing[@]} > 0 )); then

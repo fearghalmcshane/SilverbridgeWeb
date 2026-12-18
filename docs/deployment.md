@@ -58,6 +58,7 @@ Secrets (environment secrets on `development` and `production`):
 | `ASPIRE_CLERK_AUTHORITY`, `ASPIRE_CLERK_API_KEY`, `ASPIRE_CLERK_CLIENT_ID`, `ASPIRE_CLERK_CLIENT_SECRET`, `ASPIRE_CLERK_WEBHOOK_SIGNING_SECRET` | Clerk. Dev uses the Clerk **development** instance. |
 | `ASPIRE_STRIPE_SECRET_KEY`, `ASPIRE_STRIPE_WEBHOOK_SIGNING_SECRET` | Stripe. Dev uses **test mode**. Any non-empty placeholder lets the site start; payments then fail. |
 | `ASPIRE_TEAM_TALLY_WEBHOOK_SIGNING_SECRET` | Team Tally. A placeholder is fine where Team Tally doesn't send webhooks. |
+| `ASPIRE_SOCIAL_AI_API_KEY` | Optional. An OpenAI key for social post drafts, used with the `SOCIAL_AI_MODEL` variable. Without both, posts are written by hand. |
 | `ASPIRE_FOIREANN_PRIMARY_API_KEY`, `ASPIRE_FOIREANN_SECONDARY_API_KEY` | Foireann |
 
 Variables:
@@ -69,6 +70,7 @@ Variables:
 | `SITE_DOMAIN` | `dev.silverbridgeharps.club` | `silverbridgeharps.club` |
 | `TEST_SITE` | `true` (banner, `noindex`, disallow-all `robots.txt`) | `false` |
 | `CLERK_BACKFILL_ON_STARTUP` | `true` (imports existing Clerk users each deploy) | `false` |
+| `SOCIAL_AI_MODEL` | Optional. The OpenAI model for social post drafts | Optional |
 
 Repository variable `PRODUCTION_DEPLOY_TARGET=dokploy` switches on `release-production.yml`.
 

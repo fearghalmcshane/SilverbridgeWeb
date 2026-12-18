@@ -55,6 +55,18 @@
     <Project Path="src/Backend/Modules/Payments/test/SilverbridgeWeb.Modules.Payments.IntegrationTests/SilverbridgeWeb.Modules.Payments.IntegrationTests.csproj" />
     <Project Path="src/Backend/Modules/Payments/test/SilverbridgeWeb.Modules.Payments.UnitTests/SilverbridgeWeb.Modules.Payments.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/src/Backend/Modules/Social/">
+    <Project Path="src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Application/SilverbridgeWeb.Modules.Social.Application.csproj" />
+    <Project Path="src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Domain/SilverbridgeWeb.Modules.Social.Domain.csproj" />
+    <Project Path="src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Infrastructure/SilverbridgeWeb.Modules.Social.Infrastructure.csproj" />
+    <Project Path="src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.IntegrationEvents/SilverbridgeWeb.Modules.Social.IntegrationEvents.csproj" />
+    <Project Path="src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Presentation/SilverbridgeWeb.Modules.Social.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Backend/Modules/Social/test/">
+    <Project Path="src/Backend/Modules/Social/test/SilverbridgeWeb.Modules.Social.ArchitectureTests/SilverbridgeWeb.Modules.Social.ArchitectureTests.csproj" />
+    <Project Path="src/Backend/Modules/Social/test/SilverbridgeWeb.Modules.Social.IntegrationTests/SilverbridgeWeb.Modules.Social.IntegrationTests.csproj" />
+    <Project Path="src/Backend/Modules/Social/test/SilverbridgeWeb.Modules.Social.UnitTests/SilverbridgeWeb.Modules.Social.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/Backend/Modules/Ticketing/">
     <Project Path="src/Backend/Modules/Ticketing/SilverbridgeWeb.Modules.Ticketing.Application/SilverbridgeWeb.Modules.Ticketing.Application.csproj" />
     <Project Path="src/Backend/Modules/Ticketing/SilverbridgeWeb.Modules.Ticketing.Domain/SilverbridgeWeb.Modules.Ticketing.Domain.csproj" />
