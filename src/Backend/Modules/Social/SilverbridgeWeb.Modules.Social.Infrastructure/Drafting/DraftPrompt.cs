@@ -85,14 +85,15 @@ internal static partial class DraftPrompt
             return BriefKind.SadNews;
         }
 
-        if (Score().IsMatch(brief))
-        {
-            return BriefKind.Result;
-        }
-
+        // Before scores: a postponed replay mentions the drawn score.
         if (CalledOffWords().IsMatch(brief))
         {
             return BriefKind.CalledOff;
+        }
+
+        if (DraftText.Scores(brief).Count > 0)
+        {
+            return BriefKind.Result;
         }
 
         // A time means something coming up.
@@ -133,9 +134,6 @@ internal static partial class DraftPrompt
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex SadWords();
-
-    [GeneratedRegex(@"\b\d{1,2}-\d{1,2}\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Score();
 
     [GeneratedRegex(
         @"\b\d{1,2}([:.]\d{2})?\s?(am|pm)\b|\b\d{1,2}[:.]\d{2}\b|\bthrow-?in\b",

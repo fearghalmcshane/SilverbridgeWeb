@@ -19,7 +19,8 @@ internal sealed class AiSocialDraftGenerator(
     IOptions<DraftingOptions> options,
     ILogger<AiSocialDraftGenerator> logger) : ISocialDraftGenerator
 {
-    private static readonly JsonSerializerOptions FactsJson = new(JsonSerializerDefaults.Web);
+    // A null field (despite the schema) is then a JsonException: a failed attempt, not a crash.
+    private static readonly JsonSerializerOptions FactsJson = new(JsonSerializerDefaults.Web) { RespectNullableAnnotations = true };
 
     private readonly DraftingOptions _options = options.Value;
 

@@ -37,9 +37,21 @@ internal static partial class DraftText
         return ExtraSpaces().Replace(builder.ToString(), " ").Trim();
     }
 
-    /// <summary>Lower-case words and numbers, with "£5" read as "5".</summary>
-    public static string[] Words(string text) =>
-        [.. WordPattern().Matches(Pounds().Replace(text.ToLowerInvariant(), "$1")).Select(match => match.Value)];
+    /// <summary>
+    /// Lower-case words and numbers. A time such as "10.30am" stays one word, "7 pm" is read as "7pm", and "£5" or
+    /// "5 pounds" as "5".
+    /// </summary>
+    public static string[] Words(string text)
+    {
+        string normalised = Pounds().Replace(text.ToLowerInvariant(), "$1");
+        normalised = SpacedTime().Replace(normalised, "$1$2");
+        normalised = PoundWord().Replace(normalised, " ");
+
+        return [.. WordPattern().Matches(normalised).Select(match => match.Value)];
+    }
+
+    /// <summary>GAA scores such as 2-11, in the order they appear. Parts of dates such as 2026-12-18 are not scores.</summary>
+    public static IReadOnlyList<string> Scores(string text) => [.. Score().Matches(text).Select(match => match.Value)];
 
     [GeneratedRegex(@"#\w+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Hashtag();
@@ -47,30 +59,69 @@ internal static partial class DraftText
     [GeneratedRegex(@"[ \t]{2,}", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ExtraSpaces();
 
-    [GeneratedRegex(@"[\p{L}\p{N}]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex(@"[\p{L}\p{N}]+(?:[.:]\p{N}+\p{L}*)?", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex WordPattern();
+
+    [GeneratedRegex(@"(\d)\s+(am|pm)\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex SpacedTime();
+
+    [GeneratedRegex(@"\bpounds?\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex PoundWord();
+
+    [GeneratedRegex(@"(?<![\d-])\d{1,2}-\d{1,2}(?![\d-])", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Score();
 
     [GeneratedRegex(@"£\s*(\d+)", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Pounds();
 }
 
 /// <summary>
-/// Checks a fact the AI picked out against the brief. A value passes only when every word of it is in the brief, so a
-/// small model can't add a referee, a price or an opponent that nobody mentioned.
+/// Checks a fact the AI picked out against the brief, so a small model can't add a referee, a price or an opponent that
+/// nobody mentioned. Every word must be in the brief, and every number must have the same neighbours there: with
+/// "Sunday 12 October at 10.30am", neither "12.30am" nor "Sunday 10 October" passes.
 /// </summary>
-internal sealed class BriefFacts(string brief)
+internal sealed class BriefFacts
 {
     /// <summary>Words the AI may add around the facts without them counting as new facts.</summary>
-    private static readonly string[] JoiningWords = ["silverbridge", "harps", "v", "the", "at", "in", "on", "a", "per", "pounds"];
+    private static readonly string[] JoiningWords = ["silverbridge", "harps", "v", "the", "at", "in", "on", "a", "per"];
 
-    private readonly HashSet<string> _known = [.. DraftText.Words(brief), .. JoiningWords];
+    private readonly string[] _words;
+    private readonly HashSet<string> _known;
+    private readonly HashSet<(string, string)> _pairs;
 
-    public string Brief { get; } = brief;
+    public BriefFacts(string brief)
+    {
+        _words = DraftText.Words(brief);
+        _known = [.. _words, .. JoiningWords];
+        _pairs = [.. _words.Zip(_words.Skip(1))];
+    }
 
     public bool Contains(string value)
     {
         string[] words = DraftText.Words(value);
-        return words.Length > 0 && words.All(_known.Contains);
+        if (words.Length == 0 || !words.All(_known.Contains))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < words.Length; i++)
+        {
+            bool isNumber = words[i].Any(char.IsAsciiDigit);
+            if (isNumber && (i > 0 && !_pairs.Contains((words[i - 1], words[i])) ||
+                             i < words.Length - 1 && !_pairs.Contains((words[i], words[i + 1]))))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Where the value's first word that the brief names comes in the brief, or null if none does.</summary>
+    public int? PositionOf(string value)
+    {
+        string? first = DraftText.Words(value).FirstOrDefault(word => Array.IndexOf(_words, word) >= 0 && !JoiningWords.Contains(word));
+        return first is null ? null : Array.IndexOf(_words, first);
     }
 
     /// <summary>The value with its first letter in capitals, or null when it isn't in the brief.</summary>

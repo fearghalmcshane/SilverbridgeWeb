@@ -66,6 +66,17 @@ public sealed class AiSocialDraftGeneratorTests
     }
 
     [Fact]
+    public async Task GenerateAsync_Fails_WhenAFactIsNull()
+    {
+        using var client = new FakeChatClient(_ => Answer(
+            """{"title":"Quiz night","teams":"","competition":"","date":"Friday","time":null,"place":"","referee":"","price":"","closing":""}"""));
+
+        Result<string> result = await GenerateAsync(client, "Club quiz Friday 8pm.");
+
+        Assert.Equal(SocialDraftErrors.Failed, result.Error);
+    }
+
+    [Fact]
     public async Task GenerateAsync_Fails_WhenUpcomingFactsAreNotJson()
     {
         using var client = new FakeChatClient(_ => Answer("Quiz on Friday at 8pm!"));

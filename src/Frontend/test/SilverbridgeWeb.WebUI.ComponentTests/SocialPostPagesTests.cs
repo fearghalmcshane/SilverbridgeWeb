@@ -16,6 +16,7 @@ public sealed class SocialPostPagesTests : IAsyncDisposable
 {
     private static readonly Guid RequestId = Guid.Parse("0198a000-0000-7000-8000-000000000001");
     private static readonly Guid PostId = Guid.Parse("0198a000-0000-7000-8000-000000000002");
+    private static readonly Guid OtherRequestId = Guid.Parse("0198a000-0000-7000-8000-000000000003");
 
     private readonly BunitContext _context = new();
     private readonly FakeApi _api = new();
@@ -67,6 +68,31 @@ public sealed class SocialPostPagesTests : IAsyncDisposable
 
         cut.Find("[role=alert]").TextContent.Should().Contain("Someone else changed this post.");
         cut.Find("textarea").GetAttribute("value").Should().Be("Mine");
+    }
+
+    [Fact]
+    public void ReviewKeepsSavedText_WhenThePageCannotRefresh()
+    {
+        IRenderedComponent<ReviewSocialPost> cut = RenderReview();
+        _api.FailGetsAfterPut = true;
+
+        cut.Find("textarea").Input("Mine");
+        Button(cut, "Save changes").Click();
+
+        cut.Find("[role=alert]").TextContent.Should().Contain("Reload the page");
+        cut.Find("textarea").GetAttribute("value").Should().Be("Mine");
+    }
+
+    [Fact]
+    public void ReviewShowsTheNewRequest_WhenTheAddressChanges()
+    {
+        IRenderedComponent<ReviewSocialPost> cut = RenderReview();
+        cut.Find("textarea").Input("Unsaved");
+
+        cut.Render(parameters => parameters.Add(page => page.Id, OtherRequestId));
+
+        cut.WaitForAssertion(() => cut.Find("textarea").GetAttribute("value").Should().Be("Quiz on Saturday"));
+        cut.FindAll("button").Select(b => b.TextContent.Trim()).Should().NotContain("Save changes");
     }
 
     [Fact]
@@ -122,6 +148,8 @@ public sealed class SocialPostPagesTests : IAsyncDisposable
 
         public List<(string Path, string Body)> Puts { get; } = [];
 
+        public bool FailGetsAfterPut { get; set; }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.Method == HttpMethod.Put)
@@ -135,9 +163,17 @@ public sealed class SocialPostPagesTests : IAsyncDisposable
                 return Json(HttpStatusCode.OK, $$"""{"permissions":{{JsonSerializer.Serialize(Permissions)}}}""");
             }
 
+            if (FailGetsAfterPut && Puts.Count > 0)
+            {
+                return Json(HttpStatusCode.ServiceUnavailable, "{}");
+            }
+
+            bool isOther = request.RequestUri.AbsolutePath.Contains(OtherRequestId.ToString(), StringComparison.Ordinal);
+            string content = isOther ? "Quiz on Saturday" : "Bingo on Friday";
+
             return Json(HttpStatusCode.OK, $$"""
-                {"id":"{{RequestId}}","brief":"Bingo","hasImage":false,"requestedByName":"Pat","createdAtUtc":"2026-12-16T20:00:00Z",
-                 "posts":[{"id":"{{PostId}}","channel":0,"status":2,"content":"Bingo on Friday","version":3,"maxLength":5000}]}
+                {"id":"{{(isOther ? OtherRequestId : RequestId)}}","brief":"Bingo","hasImage":false,"requestedByName":"Pat","createdAtUtc":"2026-12-16T20:00:00Z",
+                 "posts":[{"id":"{{PostId}}","channel":0,"status":2,"content":"{{content}}","version":3,"maxLength":5000}]}
                 """);
         }
 

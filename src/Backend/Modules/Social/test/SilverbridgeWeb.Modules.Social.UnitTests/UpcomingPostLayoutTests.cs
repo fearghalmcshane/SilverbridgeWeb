@@ -82,6 +82,30 @@ public sealed class UpcomingPostLayoutTests
         Assert.DoesNotContain("Referee", post, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("12.30am", "Sunday 12 October")]
+    [InlineData("10.30am", "Sunday 10 October")]
+    public void Build_DropsATimeOrDate_MadeFromPartsOfTheBrief(string time, string date)
+    {
+        const string brief = "Under-12 blitz on Sunday 12 October at 10.30am.";
+        var facts = new UpcomingFacts(Title: "Blitz", Date: date, Time: time);
+
+        string post = UpcomingPostLayout.Build(facts, brief, SocialChannel.WhatsApp);
+
+        Assert.DoesNotContain(time == "12.30am" ? "🕒" : "📅", post, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Build_KeepsATime_WrittenWithASpace()
+    {
+        const string brief = "Club quiz Friday 8 pm, £20 a table of four.";
+        var facts = new UpcomingFacts(Title: "Club quiz", Time: "8pm", Price: "20 pounds a table of four");
+
+        string post = UpcomingPostLayout.Build(facts, brief, SocialChannel.WhatsApp);
+
+        Assert.Equal("CLUB QUIZ\n\n🕒 8pm\n🎟️ 20 pounds a table of four", post);
+    }
+
     [Fact]
     public void Build_TreatsInventedTeams_AsAnEvent()
     {

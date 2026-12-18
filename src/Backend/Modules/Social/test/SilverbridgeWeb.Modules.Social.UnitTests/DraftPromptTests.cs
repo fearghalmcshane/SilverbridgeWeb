@@ -12,6 +12,9 @@ public sealed class DraftPromptTests
     [InlineData("Seniors beat Ballymacnab 2-11 to 1-09 on Sunday at 2.30pm.", "Result")]
     [InlineData("Training at 7pm tonight is cancelled because of the weather.", "CalledOff")]
     [InlineData("New jerseys are in the club shop.", "General")]
+    [InlineData("The replay after Silverbridge 1-10 Ballymacnab 1-10 is postponed.", "CalledOff")]
+    [InlineData("Club quiz on 2026-12-18 at 8pm.", "Upcoming")]
+    [InlineData("Club quiz on 18-12-2026 at 8pm.", "Upcoming")]
     [InlineData("Sad news: John Murphy died yesterday. Funeral Monday at 11am.", "SadNews")]
     [InlineData("Our condolences to the family.", "SadNews")]
     public void Classify_PicksTheKindOfPost(string brief, string expected) =>

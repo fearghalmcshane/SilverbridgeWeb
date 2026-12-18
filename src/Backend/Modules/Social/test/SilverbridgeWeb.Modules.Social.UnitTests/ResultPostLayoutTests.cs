@@ -37,11 +37,33 @@ public sealed class ResultPostLayoutTests
     [InlineData("1-10", "Ballymacnab")]
     [InlineData("1-09", "Crossmaglen")]
     [InlineData("", "Ballymacnab")]
+    [InlineData("2-11", "Ballymacnab")]
     public void Build_Refuses_WhenAScoreOrTeamIsNotInTheBrief(string secondScore, string secondTeam)
     {
         string? post = ResultPostLayout.Build(
             Facts with { SecondScore = secondScore, SecondTeam = secondTeam },
             Brief,
+            SocialChannel.Facebook);
+
+        Assert.Null(post);
+    }
+
+    [Fact]
+    public void Build_Refuses_SwappedScores()
+    {
+        string? post = ResultPostLayout.Build(Facts with { FirstScore = "1-09", SecondScore = "2-11" }, Brief, SocialChannel.Facebook);
+
+        Assert.Null(post);
+    }
+
+    [Fact]
+    public void Build_Refuses_TeamsInTheWrongOrder()
+    {
+        const string brief = "Seniors 2-11 Ballymacnab 1-09.";
+
+        string? post = ResultPostLayout.Build(
+            Facts with { FirstTeam = "Ballymacnab", SecondTeam = "Seniors" },
+            brief,
             SocialChannel.Facebook);
 
         Assert.Null(post);
