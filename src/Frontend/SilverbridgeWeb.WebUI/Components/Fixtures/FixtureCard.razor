@@ -1,0 +1,116 @@
+@using System.Globalization
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+
+<article class="fixture-card">
+    <div class="fixture-card__meta">
+        <span>
+            @(Fixture.Competition?.Name ?? Fixture.Division?.Name)
+            @if (!string.IsNullOrEmpty(Fixture.Round))
+            {
+                <span> · @Fixture.Round</span>
+            }
+        </span>
+        <span class="fixture-card__status">
+            @if (Fixture.IsPostponed == true)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">Postponed</MudChip>
+            }
+            @if (Fixture.IsAbandoned == true)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">Abandoned</MudChip>
+            }
+            @if (Fixture.IsReplay == true)
+            {
+                <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Filled">Replay</MudChip>
+            }
+            @if (Fixture.StartDate is { } start)
+            {
+                <time class="fixture-card__time" datetime="@start.ToString("O", CultureInfo.InvariantCulture)">
+                    @ClubTime.ToLocal(start).ToString(ShowDate ? "ddd d MMM yyyy, HH:mm" : "HH:mm", _culture)
+                </time>
+            }
+        </span>
+    </div>
+
+    <div class="fixture-card__match">
+        @TeamBlock(Fixture.HomeTeam, Fixture.HomeTeamFallbackName)
+
+        <div class="fixture-card__score">
+            @if (Fixture.IsResult)
+            {
+                <strong>@FormatScore(Fixture.HomeTeam)</strong>
+                <span class="fixture-card__full-time">FT</span>
+                <strong>@FormatScore(Fixture.AwayTeam)</strong>
+            }
+            else
+            {
+                <span class="fixture-card__versus">v</span>
+            }
+        </div>
+
+        @TeamBlock(Fixture.AwayTeam, Fixture.AwayTeamFallbackName)
+    </div>
+
+    @if (!string.IsNullOrEmpty(Fixture.Place?.Name) || !string.IsNullOrEmpty(Fixture.RefereeName))
+    {
+        <div class="fixture-card__details">
+            @if (!string.IsNullOrEmpty(Fixture.Place?.Name))
+            {
+                <span class="fixture-card__venue">
+                    <MudIcon Icon="@Icons.Material.Outlined.Place" Size="Size.Small" aria-hidden="true" />
+                    @Fixture.Place.Name
+                </span>
+            }
+            @if (!string.IsNullOrEmpty(Fixture.RefereeName))
+            {
+                <span>Referee: @Fixture.RefereeName</span>
+            }
+        </div>
+    }
+</article>
+
+@code {
+    private static readonly CultureInfo _culture = CultureInfo.GetCultureInfo("en-GB");
+
+    [Parameter, EditorRequired]
+    public FoireannFixtureDto Fixture { get; set; } = null!;
+
+    /// <summary>Show the date as well as the throw-in time, for cards that aren't under a date heading.</summary>
+    [Parameter]
+    public bool ShowDate { get; set; }
+
+    private static RenderFragment TeamBlock(FoireannTeamDto? team, string? fallbackName) => __builder =>
+    {
+        string? name = team?.Name ?? fallbackName;
+
+        <div class="fixture-card__team">
+            <span class="fixture-card__crest" aria-hidden="true">
+                @if (string.IsNullOrEmpty(team?.Logo))
+                {
+                    @GetInitials(name)
+                }
+                else
+                {
+                    <img src="@team.Logo" alt="" loading="lazy" />
+                }
+            </span>
+            <span class="fixture-card__team-name">@(name ?? "TBC")</span>
+        </div>
+    };
+
+    private static string FormatScore(FoireannTeamDto? team) =>
+        team is null ? "-" : $"{team.Goals ?? 0}-{team.Points ?? 0:D2}";
+
+    private static string GetInitials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return "?";
+        }
+
+        string[] parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+            : parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant();
+    }
+}

@@ -1,0 +1,105 @@
+@using System.Globalization
+@using SilverbridgeWeb.WebUI.Services
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Bookings
+
+@* Focusable so keyboard users can scroll the table sideways on narrower screens. *@
+<div class="facility-week" role="region" aria-label="@Label" aria-busy="@(IsLoading ? "true" : "false")" tabindex="0">
+    <table>
+        <thead>
+            <tr>
+                <th scope="col"><span class="visually-hidden">Facility</span></th>
+                @foreach (DateTime day in Days)
+                {
+                    <th scope="col" class="@(day == ClubTime.Today ? "facility-week__today" : null)"
+                        aria-current="@(day == ClubTime.Today ? "date" : null)">
+                        <span>@day.ToString("ddd")</span>
+                        <strong>@day.ToString("d MMM")</strong>
+                    </th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (FacilityBookingResponse facility in Facilities)
+            {
+                <tr style="@($"--facility-colour:{facility.Color}")">
+                    <th scope="row">@facility.Name</th>
+                    @foreach (DateTime day in Days)
+                    {
+                        IReadOnlyList<BookingItemResponse> dayBookings = GetBookings(facility.Id, day);
+                        <td class="@(day == ClubTime.Today ? "facility-week__today" : null)">
+                            <div class="facility-week__cell">
+                                <div class="facility-week__bar" aria-hidden="true">
+                                    @foreach (BookingItemResponse booking in dayBookings)
+                                    {
+                                        <span style="@GetBarStyle(booking, day)"></span>
+                                    }
+                                </div>
+                                @foreach (BookingItemResponse booking in dayBookings)
+                                {
+                                    <BookingBlock Booking="booking" Day="day" FacilityColour="@facility.Color" OnOpen="OnOpen" />
+                                }
+                                @if (CanCreate)
+                                {
+                                    <button type="button" class="facility-week__add"
+                                            aria-label="@($"Book {facility.Name} on {day:dddd d MMMM}")"
+                                            @onclick="() => OnAdd.InvokeAsync((facility.Id, day))">
+                                        <MudIcon Icon="@Icons.Material.Filled.Add" Size="Size.Small" aria-hidden="true" />
+                                        Book
+                                    </button>
+                                }
+                            </div>
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+<p class="facility-week__key">The bar in each box runs from @(FirstHour):00 to @(LastHour):00. The coloured parts are booked.</p>
+
+@code {
+    private const int FirstHour = 8;
+    private const int LastHour = 23;
+
+    [Parameter, EditorRequired]
+    public DateTime WeekStart { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FacilityBookingResponse> Facilities { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BookingItemResponse> Bookings { get; set; } = [];
+
+    [Parameter]
+    public bool CanCreate { get; set; }
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    [Parameter]
+    public EventCallback<BookingItemResponse> OnOpen { get; set; }
+
+    [Parameter]
+    public EventCallback<(Guid FacilityId, DateTime Day)> OnAdd { get; set; }
+
+    private IEnumerable<DateTime> Days => Enumerable.Range(0, 7).Select(offset => WeekStart.AddDays(offset));
+
+    private List<BookingItemResponse> GetBookings(Guid facilityId, DateTime day) =>
+        [.. Bookings
+            .Where(booking => booking.FacilityId == facilityId && BookingSchedule.IsOnDay(booking, day))
+            .OrderBy(booking => booking.StartsAtUtc)];
+
+    private static string GetBarStyle(BookingItemResponse booking, DateTime day)
+    {
+        double start = GetPercent(ClubTime.ToLocal(booking.StartsAtUtc) - day);
+        double end = GetPercent(ClubTime.ToLocal(booking.EndsAtUtc) - day);
+        return string.Create(CultureInfo.InvariantCulture, $"left:{start:0.##}%;width:{end - start:0.##}%");
+    }
+
+    private static double GetPercent(TimeSpan timeOfDay) =>
+        Math.Clamp((timeOfDay.TotalHours - FirstHour) / (LastHour - FirstHour), 0, 1) * 100;
+}

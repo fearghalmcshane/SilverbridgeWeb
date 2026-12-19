@@ -1,0 +1,56 @@
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@inject FoireannApiClient FoireannClient
+
+@if (_isLoading || _next is not null || _latest is not null)
+{
+    <section class="match-summary" aria-labelledby="match-summary-title" aria-busy="@(_isLoading ? "true" : "false")">
+        <h2 id="match-summary-title" class="visually-hidden">Next fixture and latest result</h2>
+        @if (_isLoading)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="15rem" />
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="15rem" />
+        }
+        @if (_next is not null)
+        {
+            <div>
+                <h3>Next fixture</h3>
+                <FixtureCard Fixture="_next" ShowDate="true" />
+            </div>
+        }
+        @if (_latest is not null)
+        {
+            <div>
+                <h3>Latest result</h3>
+                <FixtureCard Fixture="_latest" ShowDate="true" />
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private bool _isLoading = true;
+    private FoireannFixtureDto? _next;
+    private FoireannFixtureDto? _latest;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Task<FoireannFixtureDto?> next = FoireannClient.GetNextFixtureAsync();
+            Task<FoireannFixtureDto?> latest = FoireannClient.GetLatestResultAsync();
+            await Task.WhenAll(next, latest);
+            _next = await next;
+            _latest = await latest;
+        }
+        catch (Exception)
+        {
+            // An extra on the home page: without fixture data the section is left out. /fixtures reports the failure.
+            _next = null;
+            _latest = null;
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

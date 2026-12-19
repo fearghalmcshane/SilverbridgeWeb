@@ -62,6 +62,13 @@ internal static class SilverbridgeTheme
             Warning = "#FFD166",
             Error = "#FF8A80"
         },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography
+            {
+                FontFamily = ["Inter", "ui-sans-serif", "system-ui", "sans-serif"]
+            }
+        },
         LayoutProperties = new LayoutProperties
         {
             DefaultBorderRadius = "12px",

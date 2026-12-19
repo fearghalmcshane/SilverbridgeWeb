@@ -7,7 +7,7 @@
 
 <PageTitle>My payments - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Medium" Class="my-payments-page">
+<div class="page-container page-container--form my-payments-page">
     <PageHeader Eyebrow="Your account"
                 Title="My payments"
                 Description="Payments you have made to the club and any monthly payments you have set up." />
@@ -116,7 +116,7 @@
             }
         </section>
     }
-</MudContainer>
+</div>
 
 <MudDialog Visible="@(_subscriptionToCancel is not null)" VisibleChanged="@(visible => { if (!visible) _subscriptionToCancel = null; })">
     <TitleContent>

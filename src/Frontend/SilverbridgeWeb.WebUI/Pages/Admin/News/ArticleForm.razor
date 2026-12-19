@@ -13,7 +13,7 @@
 
 <PageTitle>@(IsEditMode ? "Edit Article" : "Create Article") - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="article-editor-page">
+<div class="page-container article-editor-page">
     <PageHeader Title="@(IsEditMode ? "Edit Article" : "Create Article")" Eyebrow="Communications"
                 Description="@(IsEditMode ? "Update article content, publishing details and media." : "Draft a new story for the Silverbridge community.")">
         <Actions>
@@ -223,7 +223,7 @@
             </MudGrid>
         </EditForm>
     }
-</MudContainer>
+</div>
 
 <MudDialog @bind-Visible="_showConfirmationDialog">
     <TitleContent>

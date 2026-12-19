@@ -147,7 +147,7 @@
     padding: .75rem 1rem;
     border-left: 4px solid var(--mud-palette-secondary);
     border-radius: 0 .5rem .5rem 0;
-    background: var(--mud-palette-background-grey);
+    background: var(--mud-palette-background-gray);
 }
 
 .document-body ::deep blockquote p {
@@ -182,7 +182,7 @@
 }
 
 .document-body ::deep th {
-    background: var(--mud-palette-background-grey);
+    background: var(--mud-palette-background-gray);
     text-align: left;
 }
 

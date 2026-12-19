@@ -7,7 +7,7 @@
 
 <PageTitle>Payment status - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="payment-complete-page">
+<div class="page-container page-container--focused payment-complete-page">
     <PageHeader Eyebrow="Payments" Title="Payment status" />
 
     @if (_payment is null && _checking)
@@ -85,7 +85,7 @@
             <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Checking payment status" Class="mt-4" />
         }
     }
-</MudContainer>
+</div>
 
 @code {
     private const int MaxChecks = 30;

@@ -18,7 +18,7 @@ Reference files:
 | Typed API client | `src/Frontend/SilverbridgeWeb.WebUI/Services/ApiClients/PaymentsApiClient.cs` |
 | Client registration | `src/Frontend/SilverbridgeWeb.WebUI/Program.cs` |
 | Shared components | `src/Frontend/SilverbridgeWeb.WebUI/Components/Shared/` |
-| Navigation | `src/Frontend/SilverbridgeWeb.WebUI/Layout/NavMenu.razor`, account/admin menu in `Components/LoginDisplay.razor` |
+| Navigation | `src/Frontend/SilverbridgeWeb.WebUI/Layout/SiteNavigation.cs` (public and admin links), account menu in `Components/LoginDisplay.razor` |
 | bUnit tests | `src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests/StatePanelTests.cs`, `LiveScoreTests.cs` |
 
 ## Steps
@@ -37,7 +37,7 @@ Reference files:
 
    <PageTitle>My things - Silverbridge Harps GAC</PageTitle>
 
-   <MudContainer MaxWidth="MaxWidth.Medium" Class="things-page">
+   <div class="page-container page-container--form things-page">
        <PageHeader Eyebrow="Your account"
                    Title="My things"
                    Description="Everything you have registered with the club." />
@@ -66,7 +66,7 @@ Reference files:
                }
            </section>
        }
-   </MudContainer>
+   </div>
 
    @code {
        private IReadOnlyList<ThingResponse>? _things;
@@ -161,9 +161,9 @@ Reference files:
      (`Services/Authorization/AppPermissions.cs`), and render an "Access unavailable" `StatePanel` otherwise. Role checks use
      `UsersApiClient.GetRolesAsync()` + `AppRoles`. The API enforces the real permission; the UI check only hides things.
 
-6. **Navigation**: public/club pages → `Layout/NavMenu.razor` (`<MudNavLink Href="/x" Icon="..." Match="NavLinkMatch.Prefix">`,
-   gate with a permission flag like `_canViewBookings`); personal/admin pages → the account menu in `Components/LoginDisplay.razor`
-   (`<MudMenuItem Href="/admin/x">`, gated by `_isAdmin`, `_canManageNews`, `_canViewPayments`).
+6. **Navigation**: add links in `Layout/SiteNavigation.cs`, which feeds both the desktop bar and the mobile drawer. Public/club pages go in
+   `GetGroups` (gate with a flag like `canViewBookings`), admin pages in `GetAdminItems` (gated by `AppRoles`). Personal pages go in the
+   account menu in `Components/LoginDisplay.razor` (`<MudMenuItem Href="/account/x">`).
 
 7. **bUnit test** in `src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests` (xUnit v3 + FluentAssertions; WebUI internals are
    visible to it via `Properties/AssemblyInfo.cs`). Register MudBlazor and fake the API with an `HttpMessageHandler`

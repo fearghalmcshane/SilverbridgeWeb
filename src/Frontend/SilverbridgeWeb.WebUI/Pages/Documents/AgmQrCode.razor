@@ -4,7 +4,7 @@
 
 <PageTitle>AGM booklet QR code - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="agm-qr-page">
+<div class="page-container page-container--focused agm-qr-page">
     <PageHeader Eyebrow="Annual General Meeting"
                 Title="Scan to read the AGM booklet"
                 Description="Point your phone camera at the code to open the booklet." />
@@ -23,7 +23,7 @@
             Download QR code (SVG)
         </a>
     </MudStack>
-</MudContainer>
+</div>
 
 @code {
     private string _svg = string.Empty;

@@ -1,14 +1,19 @@
 @page "/facility-bookings"
 @attribute [Authorize]
+@using System.Text.Json
+@using MudBlazor.Utilities
+@using SilverbridgeWeb.WebUI.Components.Bookings
+@using SilverbridgeWeb.WebUI.Services
 @using SilverbridgeWeb.WebUI.Services.ApiClients
 @using SilverbridgeWeb.WebUI.Services.Authorization
+@using SilverbridgeWeb.WebUI.Services.Bookings
 @inject BookingsApiClient BookingsClient
 @inject UsersApiClient UsersApiClient
 @inject ISnackbar Snackbar
 
 <PageTitle>Facility Bookings - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="bookings-page">
+<div class="page-container bookings-page">
     <PageHeader Title="Facility Bookings"
                 Eyebrow="Club operations"
                 Description="View availability, manage requests and keep every Silverbridge facility organised.">
@@ -39,6 +44,16 @@
                     Description="Checking your access and preparing the booking calendar."
                     Icon="@Icons.Material.Outlined.CalendarMonth" />
     }
+    else if (_permissionsFailed)
+    {
+        <StatePanel Title="Something went wrong"
+                    Description="We couldn't check your access to facility bookings. This is usually temporary."
+                    Icon="@Icons.Material.Outlined.ErrorOutline" IconColor="Color.Error" Role="alert">
+            <Actions>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadPageAsync">Try again</MudButton>
+            </Actions>
+        </StatePanel>
+    }
     else if (!_canViewBookings)
     {
         <StatePanel Title="Access unavailable"
@@ -54,172 +69,192 @@
             <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-4" />
         }
 
-        @if (_facilities.Count > 0)
-        {
-            <MudPaper Outlined="true" Elevation="0" Class="booking-card booking-filters">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Wrap="Wrap.Wrap">
-                    <MudText Typo="Typo.subtitle2" Class="mr-2">Facilities:</MudText>
-                    <MudChip T="string" Size="Size.Small"
-                             Variant="@(_selectedFacilityIds.Count == 0 && !_showPendingOnly ? Variant.Filled : Variant.Outlined)"
-                             Color="Color.Primary"
-                             OnClick="ClearBookingFilters"
-                             Text="All" />
-                    <MudChip T="string" Size="Size.Small"
-                             Variant="@(_showPendingOnly ? Variant.Filled : Variant.Outlined)"
-                             Color="Color.Warning"
-                             OnClick="TogglePendingFilter"
-                             Text="@($"Pending ({PendingBookingCount})")" />
-                    @foreach (FacilityBookingResponse facility in _facilities)
-                    {
-                        <MudChip T="string" Size="Size.Small" Class="facility-filter"
-                                 OnClick="@(() => ToggleFacilityFilter(facility.Id))"
-                                 Style="@GetFacilityFilterStyle(facility)"
-                                 Text="@facility.Name" />
-                    }
-                </MudStack>
-            </MudPaper>
-        }
+        <PendingBookings Bookings="_pendingBookings" Facilities="_facilities" CanApprove="_canApproveBookings" IsSaving="_isSaving"
+                         LoadFailed="_pendingLoadFailed" OnOpen="OpenBookingDetails" OnApprove="ApproveBookingAsync" />
 
-        <MudPaper Outlined="true" Elevation="0" Class="booking-card booking-controls">
-            <MudStack Spacing="3">
-                <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.End" Spacing="2">
-                    <MudSelect T="CalendarView" Value="_view" ValueChanged="ChangeViewAsync" Label="Display" Class="view-select">
-                        <MudSelectItem Value="CalendarView.Week">Week</MudSelectItem>
-                        <MudSelectItem Value="CalendarView.Month">Month</MudSelectItem>
-                        <MudSelectItem Value="CalendarView.Range">Date range</MudSelectItem>
-                    </MudSelect>
-
+        <section class="booking-toolbar" aria-label="Calendar controls">
+            <div class="booking-toolbar__row">
+                @if (_view != CalendarView.Range)
+                {
+                    <div class="booking-toolbar__group">
+                        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Color="Color.Primary" OnClick="PreviousPeriodAsync"
+                                       aria-label="@(_view == CalendarView.Week ? "Previous week" : "Previous month")" />
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="GoToTodayAsync">Today</MudButton>
+                        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Color="Color.Primary" OnClick="NextPeriodAsync"
+                                       aria-label="@(_view == CalendarView.Week ? "Next week" : "Next month")" />
+                    </div>
+                }
+                <h2 class="booking-toolbar__heading" aria-live="polite">@RangeHeading</h2>
+                <div class="booking-toolbar__dates">
                     @if (_view == CalendarView.Range)
                     {
-                        <MudDatePicker Date="_rangeStart" DateChanged="ChangeRangeStartAsync" Label="From" />
-                        <MudDatePicker Date="_rangeEnd" DateChanged="ChangeRangeEndAsync" Label="To" />
+                        <MudDatePicker Date="_rangeStart" DateChanged="ChangeRangeStartAsync" Label="From" Margin="Margin.Dense" Variant="Variant.Outlined" />
+                        <MudDatePicker Date="_rangeEnd" DateChanged="ChangeRangeEndAsync" Label="To" Margin="Margin.Dense" Variant="Variant.Outlined" />
                     }
                     else
                     {
-                        <MudDatePicker Date="_anchorDate" DateChanged="ChangeAnchorDateAsync"
-                                       Label="@(_view == CalendarView.Week ? "Select week" : "Select month")" />
+                        <MudDatePicker Date="_anchorDate" DateChanged="ChangeAnchorDateAsync" Label="Go to date" Margin="Margin.Dense" Variant="Variant.Outlined" />
                     }
-                </MudStack>
-
-                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
-                    <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" Color="Color.Primary"
-                                   OnClick="PreviousPeriodAsync" Disabled="@(_view == CalendarView.Range)" />
-                    <MudText Typo="Typo.h6" Align="Align.Center">@RangeHeading</MudText>
-                    <MudStack Row="true" Spacing="1">
-                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small"
-                                   OnClick="GoToTodayAsync">Today</MudButton>
-                        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" Color="Color.Primary"
-                                       OnClick="NextPeriodAsync" Disabled="@(_view == CalendarView.Range)" />
-                    </MudStack>
-                </MudStack>
-            </MudStack>
-        </MudPaper>
-
-        <section class="calendar-grid" aria-label="@($"Booking calendar for {RangeHeading}")">
-            @foreach (DateTime day in GetDisplayDays())
+                </div>
+                <div class="booking-toolbar__group">
+                    <div class="booking-views" role="group" aria-label="Calendar view">
+                        <button type="button" aria-pressed="@IsPressed(_view == CalendarView.Week)" @onclick="() => ChangeViewAsync(CalendarView.Week)">Week</button>
+                        <button type="button" aria-pressed="@IsPressed(_view == CalendarView.Month)" @onclick="() => ChangeViewAsync(CalendarView.Month)">Month</button>
+                    </div>
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="More views"
+                             AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                        <MudMenuItem Icon="@Icons.Material.Filled.DateRange" OnClick="() => ChangeViewAsync(CalendarView.Range)">Choose a date range</MudMenuItem>
+                    </MudMenu>
+                </div>
+            </div>
+            @if (_facilities.Count > 1)
             {
-                IReadOnlyList<BookingItemResponse> dayBookings = GetBookingsForDay(day);
-                bool isToday = day.Date == DateTime.Today;
-                string firstDayStyle = _view != CalendarView.Week && day == RangeStart
-                    ? $"grid-column-start: {GetMondayBasedDayOfWeek(day)};"
-                    : string.Empty;
-
-                <div class="@($"calendar-day{(isToday ? " calendar-day--today" : string.Empty)} mud-paper mud-elevation-{(isToday ? 4 : 1)} pa-3")"
-                     style="@firstDayStyle">
-                    <MudText Typo="Typo.subtitle2" Color="@(isToday ? Color.Primary : Color.Default)">
-                        @day.ToString(_view == CalendarView.Month ? "ddd d" : "ddd d MMM")
-                    </MudText>
-
-                    <MudStack Spacing="1" Class="calendar-bookings mt-2">
-                        @if (dayBookings.Count > 0)
-                        {
-                            @foreach (BookingItemResponse booking in dayBookings)
-                            {
-                                <MudTooltip Text="@GetBookingTooltip(booking)">
-                                    <MudChip T="string" Size="Size.Small" Class="booking-chip"
-                                             OnClick="@(() => OpenBookingDetails(booking))"
-                                             Style="@GetBookingChipStyle(booking)"
-                                             Text="@GetBookingLabel(booking)" />
-                                </MudTooltip>
-                            }
-                        }
-                        else
-                        {
-                            <MudText Typo="Typo.caption" Color="Color.Tertiary">No bookings</MudText>
-                        }
-                    </MudStack>
-
-                    @if (_canCreateBookings)
+                <div class="booking-filters" role="group" aria-label="Show facilities">
+                    <button type="button" aria-pressed="@IsPressed(_selectedFacilityIds.Count == 0)" @onclick="_selectedFacilityIds.Clear">All facilities</button>
+                    @foreach (FacilityBookingResponse facility in _facilities)
                     {
-                        <MudTooltip Text="@($"Add booking for {day:dd MMM yyyy}")">
-                            <MudIconButton Icon="@Icons.Material.Filled.Add"
-                                           Color="Color.Primary"
-                                           Size="Size.Small"
-                                           Class="calendar-add-booking"
-                                           OnClick="@(() => OpenCreateBookingDialog(day))"
-                                           Disabled="@(_facilities.Count == 0)"
-                                           aria-label="@($"Add booking for {day:dd MMM yyyy}")" />
-                        </MudTooltip>
+                        <button type="button" style="@($"--facility-colour:{facility.Color}")" aria-pressed="@IsPressed(_selectedFacilityIds.Contains(facility.Id))"
+                                @onclick="() => ToggleFacilityFilter(facility.Id)">
+                            <span class="booking-filters__dot" aria-hidden="true"></span>@facility.Name
+                        </button>
                     }
                 </div>
             }
         </section>
 
-        <section class="booking-agenda" aria-label="@($"Booking agenda for {RangeHeading}")">
-            @foreach (DateTime agendaDay in GetDisplayDays())
+        @if (_loadFailed)
+        {
+            <StatePanel Title="Bookings unavailable"
+                        Description="The bookings for these dates could not be loaded, so free times can't be shown."
+                        Icon="@Icons.Material.Outlined.ErrorOutline" IconColor="Color.Error" Role="alert">
+                <Actions>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isLoading"
+                               OnClick="() => LoadDataAsync(loadFacilities: true)">Try again</MudButton>
+                </Actions>
+            </StatePanel>
+        }
+        else
+        {
+            @if (_view == CalendarView.Week)
             {
-                IReadOnlyList<BookingItemResponse> agendaBookings = GetBookingsForDay(agendaDay);
-                bool agendaDayIsToday = agendaDay.Date == DateTime.Today;
+                <FacilityWeek WeekStart="RangeStart" Label="@($"Bookings by facility for {RangeHeading}")"
+                              Facilities="GetVisibleFacilities()" Bookings="_bookings" CanCreate="_canCreateBookings" IsLoading="_isLoading"
+                              OnOpen="OpenBookingDetails" OnAdd="slot => OpenCreateBookingDialog(slot.Day, slot.FacilityId)" />
+            }
+            else
+            {
+                <section class="calendar-grid" aria-label="@($"Booking calendar for {RangeHeading}")">
+                    @foreach (DateTime day in GetDisplayDays())
+                    {
+                        IReadOnlyList<BookingItemResponse> dayBookings = GetBookingsForDay(day);
+                        bool isToday = day.Date == ClubTime.Today;
+                        string firstDayStyle = day == RangeStart
+                            ? $"grid-column-start: {GetMondayBasedDayOfWeek(day)};"
+                            : string.Empty;
 
-                        <article class="@($"agenda-day{(agendaDayIsToday ? " agenda-day--today" : string.Empty)}")">
-                            <div class="agenda-day__header">
-                                <div>
-                                    <MudText HtmlTag="h2" Typo="Typo.h6" Color="@(agendaDayIsToday ? Color.Primary : Color.Default)">
-                                        @agendaDay.ToString("dddd")
-                                    </MudText>
-                                    <MudText Typo="Typo.body2" Color="Color.Secondary">@agendaDay.ToString("dd MMMM yyyy")</MudText>
-                                </div>
-                                @if (_canCreateBookings)
+                        <div class="@($"calendar-day{(isToday ? " calendar-day--today" : string.Empty)} mud-paper mud-elevation-{(isToday ? 4 : 1)} pa-3")"
+                             style="@firstDayStyle">
+                            <MudText Typo="Typo.subtitle2" Color="@(isToday ? Color.Primary : Color.Default)">
+                                @day.ToString(_view == CalendarView.Month ? "ddd d" : "ddd d MMM")
+                            </MudText>
+
+                            <MudStack Spacing="1" Class="calendar-bookings mt-2">
+                                @if (dayBookings.Count > 0)
                                 {
+                                    @foreach (BookingItemResponse booking in dayBookings)
+                                    {
+                                        <BookingBlock Booking="booking" Day="day" FacilityColour="@GetFacilityColor(booking.FacilityId)"
+                                                      FacilityName="@GetFacilityName(booking.FacilityId)" OnOpen="OpenBookingDetails" />
+                                    }
+                                }
+                                else
+                                {
+                                    <MudText Typo="Typo.caption" Color="Color.Tertiary">No bookings</MudText>
+                                }
+                            </MudStack>
+
+                            @if (_canCreateBookings)
+                            {
+                                <MudTooltip Text="@($"Add booking for {day:dd MMM yyyy}")">
                                     <MudIconButton Icon="@Icons.Material.Filled.Add"
                                                    Color="Color.Primary"
-                                                   OnClick="@(() => OpenCreateBookingDialog(agendaDay))"
+                                                   Size="Size.Small"
+                                                   Class="calendar-add-booking"
+                                                   OnClick="@(() => OpenCreateBookingDialog(day))"
                                                    Disabled="@(_facilities.Count == 0)"
-                                                   aria-label="@($"Add booking for {agendaDay:dd MMM yyyy}")" />
-                                }
-                            </div>
-
-                            @if (agendaBookings.Count == 0)
-                            {
-                                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="agenda-day__empty">No bookings</MudText>
+                                                   aria-label="@($"Add booking for {day:dd MMM yyyy}")" />
+                                </MudTooltip>
                             }
-                            else
-                            {
-                                <div class="agenda-items">
-                                    @foreach (BookingItemResponse booking in agendaBookings)
+                        </div>
+                    }
+                </section>
+            }
+
+            <section class="booking-agenda" aria-label="@($"Booking agenda for {RangeHeading}")">
+                @foreach (DateTime agendaDay in GetDisplayDays())
+                {
+                    IReadOnlyList<BookingItemResponse> agendaBookings = GetBookingsForDay(agendaDay);
+                    bool agendaDayIsToday = agendaDay.Date == ClubTime.Today;
+
+                            <article class="@($"agenda-day{(agendaDayIsToday ? " agenda-day--today" : string.Empty)}")">
+                                <div class="agenda-day__header">
+                                    <div>
+                                        <MudText HtmlTag="h2" Typo="Typo.h6" Color="@(agendaDayIsToday ? Color.Primary : Color.Default)">
+                                            @agendaDay.ToString("dddd")
+                                        </MudText>
+                                        <MudText Typo="Typo.body2" Color="Color.Secondary">@agendaDay.ToString("dd MMMM yyyy")</MudText>
+                                    </div>
+                                    @if (_canCreateBookings)
                                     {
-                                        <button type="button"
-                                                class="agenda-booking"
-                                                style="@GetAgendaBookingStyle(booking)"
-                                                @onclick="@(() => OpenBookingDetails(booking))"
-                                                aria-label="@GetBookingTooltip(booking)">
-                                            <span class="agenda-booking__time">
-                                                @ToBookingTime(booking.StartsAtUtc).ToString("HH:mm")–@ToBookingTime(booking.EndsAtUtc).ToString("HH:mm")
-                                            </span>
-                                            <span class="agenda-booking__details">
-                                                <strong>@booking.Title</strong>
-                                                <span>@GetFacilityName(booking.FacilityId) · @booking.Status</span>
-                                            </span>
-                                            <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" aria-hidden="true" />
-                                        </button>
+                                        <MudIconButton Icon="@Icons.Material.Filled.Add"
+                                                       Color="Color.Primary"
+                                                       OnClick="@(() => OpenCreateBookingDialog(agendaDay))"
+                                                       Disabled="@(_facilities.Count == 0)"
+                                                       aria-label="@($"Add booking for {agendaDay:dd MMM yyyy}")" />
                                     }
                                 </div>
-                            }
-                        </article>
-            }
-        </section>
+
+                                @if (agendaBookings.Count == 0)
+                                {
+                                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="agenda-day__empty">No bookings</MudText>
+                                }
+                                else
+                                {
+                                    <div class="agenda-items">
+                                        @foreach (BookingItemResponse booking in agendaBookings)
+                                        {
+                                            <button type="button"
+                                                    class="agenda-booking"
+                                                    style="@($"--facility-colour:{GetFacilityColor(booking.FacilityId)}")"
+                                                    @onclick="@(() => OpenBookingDetails(booking))">
+                                                <span class="agenda-booking__time">
+                                                    @BookingSchedule.GetTimeLabel(booking, agendaDay)
+                                                </span>
+                                                <span class="agenda-booking__details">
+                                                    <strong>
+                                                        @if (!booking.IsPublic)
+                                                        {
+                                                            <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" Title="Private" />
+                                                        }
+                                                        @booking.Title
+                                                    </strong>
+                                                    <span>@GetFacilityName(booking.FacilityId)</span>
+                                                    @if (booking.Status == BookingStatus.Pending)
+                                                    {
+                                                        <span class="agenda-booking__pending">Pending</span>
+                                                    }
+                                                </span>
+                                                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" Size="Size.Small" aria-hidden="true" />
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </article>
+                }
+            </section>
+        }
     }
-</MudContainer>
+</div>
 
 <MudDialog @bind-Visible="_showAddFacilityDialog" Options="DialogOptions">
     <TitleContent>
@@ -229,10 +264,13 @@
         <MudStack Spacing="3">
             <MudTextField @bind-Value="_newFacilityName" Label="Facility Name" Required="true" />
             <MudTextField @bind-Value="_newFacilityDescription" Label="Description" Lines="3" Required="true" />
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                <MudTextField @bind-Value="_newFacilityColor" Label="Colour (hex)" Placeholder="#4CAF50" Class="facility-colour-input" />
-                <MudPaper Elevation="0" Class="facility-colour-preview" Style="@($"--facility-colour:{_newFacilityColor}")" aria-label="Facility colour preview" />
-            </MudStack>
+            <div class="facility-colour">
+                <span class="facility-colour__preview" style="@($"--facility-colour:{GetNewFacilityColour()}")" aria-hidden="true"></span>
+                <MudColorPicker @bind-Value="_newFacilityColour" Label="Colour" Palette="_colourChoices"
+                                ColorPickerView="ColorPickerView.Palette" ShowToolbar="true" ShowAlpha="false" Editable="true"
+                                HelperText="Used for this facility's bookings on the calendar."
+                                AdornmentAriaLabel="Choose a colour" />
+            </div>
         </MudStack>
     </DialogContent>
     <DialogActions>
@@ -259,12 +297,17 @@
                 }
             </MudSelect>
             <MudTextField @bind-Value="_newBookingTitle" Label="Booking Title" Required="true" />
-            <MudTextField @bind-Value="_newBookingBookerName" Label="Created By" Required="true" ReadOnly="true" />
             <MudTextField @bind-Value="_newBookingContactName" Label="Booking Contact Name" Required="true" />
-            <MudDatePicker Date="_newBookingStartDate" DateChanged="OnBookingStartDateChanged" Label="Start Date" Required="true" />
-            <MudTimePicker Time="_newBookingStartTime" TimeChanged="OnBookingStartTimeChanged" Label="Start Time" Required="true" />
-            <MudDatePicker @bind-Date="_newBookingEndDate" Label="End Date" Required="true" />
-            <MudTimePicker @bind-Time="_newBookingEndTime" Label="End Time" Required="true" />
+            <MudDatePicker Date="_newBookingStartDate" DateChanged="OnBookingStartDateChanged" Label="@(_newBookingIsMultiDay ? "Start Date" : "Date")" Required="true" />
+            <div class="booking-times">
+                <MudTimePicker Time="_newBookingStartTime" TimeChanged="OnBookingStartTimeChanged" Label="Start Time" Required="true" />
+                <MudTimePicker @bind-Time="_newBookingEndTime" Label="End Time" Required="true" />
+            </div>
+            <MudSwitch T="bool" Value="_newBookingIsMultiDay" ValueChanged="OnMultiDayChanged" Color="Color.Primary" Label="Ends on a different day" />
+            @if (_newBookingIsMultiDay)
+            {
+                <MudDatePicker @bind-Date="_newBookingEndDate" Label="End Date" MinDate="_newBookingStartDate" Required="true" />
+            }
             @if (!_editingBookingId.HasValue)
             {
                 <MudSwitch T="bool" Value="_newBookingIsRecurring" ValueChanged="OnRecurringChanged"
@@ -290,6 +333,8 @@
                                    Required="true" />
                 }
             }
+            <BookingAvailability FacilityId="_newBookingFacilityId" FacilityName="@GetFacilityName(_newBookingFacilityId)"
+                                 Slots="GetRequestedSlots()" ExcludeBookingId="_editingBookingId" />
             <MudSwitch @bind-Value="_newBookingIsPublic" Color="Color.Primary"
                        Label="@(_newBookingIsPublic ? "Public booking" : "Private booking")" />
         </MudStack>
@@ -314,8 +359,8 @@
                 <MudText><strong>Facility:</strong> @GetFacilityName(_selectedBooking.FacilityId)</MudText>
                 <MudText><strong>Created by:</strong> @_selectedBooking.BookerName</MudText>
                 <MudText><strong>Contact:</strong> @_selectedBooking.ContactName</MudText>
-                <MudText><strong>Starts:</strong> @ToBookingTime(_selectedBooking.StartsAtUtc).ToString("dd MMM yyyy HH:mm")</MudText>
-                <MudText><strong>Ends:</strong> @ToBookingTime(_selectedBooking.EndsAtUtc).ToString("dd MMM yyyy HH:mm")</MudText>
+                <MudText><strong>Starts:</strong> @ClubTime.ToLocal(_selectedBooking.StartsAtUtc).ToString("dd MMM yyyy HH:mm")</MudText>
+                <MudText><strong>Ends:</strong> @ClubTime.ToLocal(_selectedBooking.EndsAtUtc).ToString("dd MMM yyyy HH:mm")</MudText>
                 <MudText><strong>Status:</strong> @_selectedBooking.Status</MudText>
                 <MudText><strong>Visibility:</strong> @(_selectedBooking.IsPublic ? "Public" : "Private")</MudText>
             </MudStack>
@@ -342,7 +387,7 @@
         @if (_selectedBooking?.Status == BookingStatus.Pending && _canApproveBookings)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Success"
-                       OnClick="ApproveSelectedBookingAsync" Disabled="_isSaving">
+                       OnClick="() => ApproveBookingAsync(_selectedBooking)" Disabled="_isSaving">
                 Approve Booking
             </MudButton>
         }
@@ -358,7 +403,7 @@
         {
             <MudText>
                 Delete <strong>@_selectedBooking.Title</strong> on
-                <strong>@ToBookingTime(_selectedBooking.StartsAtUtc).ToString("dd MMM yyyy 'at' HH:mm")</strong>?
+                <strong>@ClubTime.ToLocal(_selectedBooking.StartsAtUtc).ToString("dd MMM yyyy 'at' HH:mm")</strong>?
             </MudText>
         }
     </DialogContent>
@@ -372,6 +417,13 @@
 </MudDialog>
 
 @code {
+    // Strong enough to see on the calendar in light and dark mode, and easy to tell apart.
+    private static readonly string[] FacilityColours =
+    [
+        "#00897B", "#C62828", "#F9A825", "#5D4037", "#3949AB", "#D81B60", "#7CB342", "#546E7A",
+        "#2E7D32", "#1565C0", "#EF6C00", "#6A1B9A", "#00838F", "#8E24AA", "#A1887F"
+    ];
+
     private static readonly DialogOptions DialogOptions = new()
     {
         MaxWidth = MaxWidth.Small,
@@ -392,8 +444,10 @@
 
     private readonly List<FacilityBookingResponse> _facilities = [];
     private readonly List<BookingItemResponse> _bookings = [];
+    private IReadOnlyList<BookingItemResponse> _pendingBookings = [];
     private readonly HashSet<Guid> _selectedFacilityIds = [];
     private bool _isLoadingPermissions = true;
+    private bool _permissionsFailed;
     private bool _isLoading;
     private bool _isSaving;
     private bool _canViewBookings;
@@ -402,31 +456,33 @@
     private bool _canApproveBookings;
     private bool _canEditBookings;
     private bool _canDeleteBookings;
-    private bool _showPendingOnly;
+    private bool _loadFailed;
+    private bool _pendingLoadFailed;
     private int _loadVersion;
     private CalendarView _view = CalendarView.Week;
-    private DateTime? _anchorDate = DateTime.Today;
-    private DateTime? _rangeStart = DateTime.Today;
-    private DateTime? _rangeEnd = DateTime.Today.AddDays(6);
+    private DateTime? _anchorDate = ClubTime.Today;
+    private DateTime? _rangeStart = ClubTime.Today;
+    private DateTime? _rangeEnd = ClubTime.Today.AddDays(6);
 
     private bool _showAddFacilityDialog;
     private string _newFacilityName = string.Empty;
     private string _newFacilityDescription = string.Empty;
-    private string _newFacilityColor = "#4CAF50";
+    private MudColor? _newFacilityColour;
+    private IReadOnlyList<MudColor> _colourChoices = [];
 
     private bool _showCreateBookingDialog;
     private Guid? _editingBookingId;
     private Guid _newBookingFacilityId;
     private string _newBookingTitle = string.Empty;
-    private string _newBookingBookerName = string.Empty;
     private string _newBookingContactName = string.Empty;
-    private DateTime? _newBookingStartDate = DateTime.Today;
+    private DateTime? _newBookingStartDate = ClubTime.Today;
     private TimeSpan? _newBookingStartTime = TimeSpan.FromHours(9);
-    private DateTime? _newBookingEndDate = DateTime.Today;
+    private DateTime? _newBookingEndDate = ClubTime.Today;
     private TimeSpan? _newBookingEndTime = TimeSpan.FromHours(10);
+    private bool _newBookingIsMultiDay;
     private bool _newBookingIsRecurring;
     private readonly HashSet<DayOfWeek> _newBookingRecurrenceDays = [];
-    private DateTime? _newBookingRecurrenceEndDate = DateTime.Today.AddDays(28);
+    private DateTime? _newBookingRecurrenceEndDate = ClubTime.Today.AddDays(28);
     private bool _newBookingIsPublic = true;
     private bool _showBookingDetailsDialog;
     private bool _showDeleteBookingDialog;
@@ -435,31 +491,33 @@
 
     private DateTime RangeStart => _view switch
     {
-        CalendarView.Week => GetWeekStart(_anchorDate ?? DateTime.Today),
+        CalendarView.Week => GetWeekStart(_anchorDate ?? ClubTime.Today),
         CalendarView.Month => new DateTime(
-            (_anchorDate ?? DateTime.Today).Year,
-            (_anchorDate ?? DateTime.Today).Month,
+            (_anchorDate ?? ClubTime.Today).Year,
+            (_anchorDate ?? ClubTime.Today).Month,
             1,
             0,
             0,
             0,
             DateTimeKind.Unspecified),
-        _ => (_rangeStart ?? DateTime.Today).Date
+        _ => (_rangeStart ?? ClubTime.Today).Date
     };
 
     private DateTime RangeEndInclusive => _view switch
     {
         CalendarView.Week => RangeStart.AddDays(6),
         CalendarView.Month => RangeStart.AddMonths(1).AddDays(-1),
-        _ => (_rangeEnd ?? _rangeStart ?? DateTime.Today).Date
+        _ => (_rangeEnd ?? _rangeStart ?? ClubTime.Today).Date
     };
 
-    private string RangeHeading => RangeStart == RangeEndInclusive
-        ? RangeStart.ToString("dd MMMM yyyy")
-        : $"{RangeStart:dd MMM yyyy} - {RangeEndInclusive:dd MMM yyyy}";
-
-    private int PendingBookingCount =>
-        _bookings.Count(booking => booking.Status == BookingStatus.Pending);
+    private string RangeHeading => (RangeStart, RangeEndInclusive) switch
+    {
+        _ when _view == CalendarView.Month => RangeStart.ToString("MMMM yyyy"),
+        (DateTime start, DateTime end) when start == end => start.ToString("d MMMM yyyy"),
+        (DateTime start, DateTime end) when start.Year != end.Year => $"{start:d MMM yyyy} – {end:d MMM yyyy}",
+        (DateTime start, DateTime end) when start.Month != end.Month => $"{start:d MMM} – {end:d MMM yyyy}",
+        (DateTime start, DateTime end) => $"{start.Day}–{end:d MMMM yyyy}"
+    };
 
     private IEnumerable<DateTime> GetDisplayDays()
     {
@@ -470,8 +528,12 @@
         }
     }
 
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync() => LoadPageAsync();
+
+    private async Task LoadPageAsync()
     {
+        _isLoadingPermissions = true;
+        _permissionsFailed = false;
         try
         {
             UserPermissionsResponse? response = await UsersApiClient.GetPermissionsAsync();
@@ -490,16 +552,35 @@
 
             if (_canViewBookings)
             {
-                await LoadDataAsync(loadFacilities: true);
+                await Task.WhenAll(LoadDataAsync(loadFacilities: true), LoadPendingAsync());
             }
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (exception is HttpRequestException or JsonException)
         {
-            Snackbar.Add("Unable to verify booking permissions.", Severity.Error);
+            _permissionsFailed = true;
         }
         finally
         {
             _isLoadingPermissions = false;
+        }
+    }
+
+    private Task ReloadAsync() => Task.WhenAll(LoadDataAsync(), LoadPendingAsync());
+
+    /// <summary>Loads requests for the coming year whatever dates are on screen, so none are missed.</summary>
+    private async Task LoadPendingAsync()
+    {
+        try
+        {
+            DateTime today = ClubTime.Today;
+            IEnumerable<BookingItemResponse> bookings =
+                await BookingsClient.GetBookingsAsync(ClubTime.ToUtc(today), ClubTime.ToUtc(today.AddDays(365))) ?? [];
+            _pendingBookings = [.. bookings.Where(b => b.Status == BookingStatus.Pending).OrderBy(b => b.StartsAtUtc)];
+            _pendingLoadFailed = false;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException)
+        {
+            _pendingLoadFailed = true;
         }
     }
 
@@ -515,8 +596,8 @@
                 facilities = (await BookingsClient.GetFacilitiesAsync())?.ToList() ?? [];
             }
 
-            DateTime fromUtc = ToUtc(RangeStart);
-            DateTime toUtc = ToUtc(RangeEndInclusive.AddDays(1));
+            DateTime fromUtc = ClubTime.ToUtc(RangeStart);
+            DateTime toUtc = ClubTime.ToUtc(RangeEndInclusive.AddDays(1));
             IReadOnlyCollection<BookingItemResponse> bookings =
                 (await BookingsClient.GetBookingsAsync(fromUtc, toUtc))?.ToList() ?? [];
 
@@ -533,14 +614,15 @@
 
             _bookings.Clear();
             _bookings.AddRange(bookings);
+            _loadFailed = false;
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (exception is HttpRequestException or JsonException)
         {
-            Snackbar.Add("Failed to load facility bookings.", Severity.Error);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            Snackbar.Add("The facility booking data could not be read.", Severity.Error);
+            // Stay on the failure: an empty calendar would look as if everything were free.
+            if (loadVersion == _loadVersion)
+            {
+                _loadFailed = true;
+            }
         }
         finally
         {
@@ -558,12 +640,20 @@
 
         return _bookings
             .Where(b => (_selectedFacilityIds.Count == 0 || _selectedFacilityIds.Contains(b.FacilityId)) &&
-                        (!_showPendingOnly || b.Status == BookingStatus.Pending) &&
-                        ToBookingTime(b.StartsAtUtc) < dayEnd &&
-                        ToBookingTime(b.EndsAtUtc) > dayStart)
+                        ClubTime.ToLocal(b.StartsAtUtc) < dayEnd &&
+                        ClubTime.ToLocal(b.EndsAtUtc) > dayStart)
             .OrderBy(b => b.StartsAtUtc)
             .ToList();
     }
+
+    private List<FacilityBookingResponse> GetVisibleFacilities() =>
+        [.. _facilities.Where(facility => _selectedFacilityIds.Count == 0 || _selectedFacilityIds.Contains(facility.Id))];
+
+    private IReadOnlyList<BookingSlot> GetRequestedSlots() => BookingSchedule.GetSlots(
+        _newBookingStartDate?.Date + _newBookingStartTime,
+        _newBookingEndDate?.Date + _newBookingEndTime,
+        _newBookingIsRecurring && !_editingBookingId.HasValue ? _newBookingRecurrenceDays : null,
+        _newBookingRecurrenceEndDate);
 
     private string GetFacilityColor(Guid facilityId) =>
         _facilities.FirstOrDefault(f => f.Id == facilityId)?.Color ?? "#757575";
@@ -571,28 +661,7 @@
     private string GetFacilityName(Guid facilityId) =>
         _facilities.FirstOrDefault(f => f.Id == facilityId)?.Name ?? "Unknown facility";
 
-    private string GetBookingChipStyle(BookingItemResponse booking)
-    {
-        string backgroundColor = booking.IsPublic
-            ? GetFacilityColor(booking.FacilityId)
-            : "#616161";
-        string border = booking.Status == BookingStatus.Pending
-            ? "2px solid #ffb300"
-            : "2px solid transparent";
-
-        return $"background-color:{backgroundColor}; border:{border};";
-    }
-
-    private string GetAgendaBookingStyle(BookingItemResponse booking) =>
-        $"--facility-colour:{(booking.IsPublic ? GetFacilityColor(booking.FacilityId) : "#616161")};";
-
-    private string GetFacilityFilterStyle(FacilityBookingResponse facility)
-    {
-        bool isSelected = _selectedFacilityIds.Contains(facility.Id);
-        string opacity = _selectedFacilityIds.Count == 0 || isSelected ? "1" : "0.4";
-        string borderColor = isSelected ? "var(--mud-palette-text-primary)" : "transparent";
-        return $"background-color:{facility.Color}; opacity:{opacity}; border-color:{borderColor};";
-    }
+    private static string IsPressed(bool isPressed) => isPressed ? "true" : "false";
 
     private void ToggleFacilityFilter(Guid facilityId)
     {
@@ -600,30 +669,6 @@
         {
             _selectedFacilityIds.Remove(facilityId);
         }
-    }
-
-    private void ClearBookingFilters()
-    {
-        _selectedFacilityIds.Clear();
-        _showPendingOnly = false;
-    }
-
-    private void TogglePendingFilter() => _showPendingOnly = !_showPendingOnly;
-
-    private static string GetBookingLabel(BookingItemResponse booking)
-    {
-        string title = booking.IsPublic ? booking.Title : "Private";
-        return $"{ToBookingTime(booking.StartsAtUtc):HH:mm} {title}";
-    }
-
-    private static string GetBookingTooltip(BookingItemResponse booking)
-    {
-        DateTime startsAt = ToBookingTime(booking.StartsAtUtc);
-        DateTime endsAt = ToBookingTime(booking.EndsAtUtc);
-
-        return booking.IsPublic
-            ? $"{booking.Title}\n{booking.BookerName}\n{startsAt:dd MMM HH:mm} - {endsAt:dd MMM HH:mm}\nStatus: {booking.Status}"
-            : $"Private booking\n{startsAt:dd MMM HH:mm} - {endsAt:dd MMM HH:mm}";
     }
 
     private async Task ChangeViewAsync(CalendarView view)
@@ -634,13 +679,13 @@
 
     private async Task ChangeAnchorDateAsync(DateTime? date)
     {
-        _anchorDate = date ?? DateTime.Today;
+        _anchorDate = date ?? ClubTime.Today;
         await LoadDataAsync();
     }
 
     private async Task ChangeRangeStartAsync(DateTime? date)
     {
-        _rangeStart = date ?? DateTime.Today;
+        _rangeStart = date ?? ClubTime.Today;
         if (_rangeEnd < _rangeStart)
         {
             _rangeEnd = _rangeStart;
@@ -652,7 +697,7 @@
 
     private async Task ChangeRangeEndAsync(DateTime? date)
     {
-        _rangeEnd = date ?? _rangeStart ?? DateTime.Today;
+        _rangeEnd = date ?? _rangeStart ?? ClubTime.Today;
         if (_rangeEnd < _rangeStart)
         {
             Snackbar.Add("The end date must be on or after the start date.", Severity.Warning);
@@ -677,36 +722,42 @@
     private async Task PreviousPeriodAsync()
     {
         _anchorDate = _view == CalendarView.Month
-            ? (_anchorDate ?? DateTime.Today).AddMonths(-1)
-            : (_anchorDate ?? DateTime.Today).AddDays(-7);
+            ? (_anchorDate ?? ClubTime.Today).AddMonths(-1)
+            : (_anchorDate ?? ClubTime.Today).AddDays(-7);
         await LoadDataAsync();
     }
 
     private async Task NextPeriodAsync()
     {
         _anchorDate = _view == CalendarView.Month
-            ? (_anchorDate ?? DateTime.Today).AddMonths(1)
-            : (_anchorDate ?? DateTime.Today).AddDays(7);
+            ? (_anchorDate ?? ClubTime.Today).AddMonths(1)
+            : (_anchorDate ?? ClubTime.Today).AddDays(7);
         await LoadDataAsync();
     }
 
     private async Task GoToTodayAsync()
     {
-        _anchorDate = DateTime.Today;
+        _anchorDate = ClubTime.Today;
         if (_view == CalendarView.Range)
         {
-            _rangeStart = DateTime.Today;
-            _rangeEnd = DateTime.Today;
+            _rangeStart = ClubTime.Today;
+            _rangeEnd = ClubTime.Today;
         }
 
         await LoadDataAsync();
     }
 
+    private string GetNewFacilityColour() =>
+        _newFacilityColour?.ToString(MudColorOutputFormats.Hex) ?? FacilityColours[0];
+
     private void OpenAddFacilityDialog()
     {
         _newFacilityName = string.Empty;
         _newFacilityDescription = string.Empty;
-        _newFacilityColor = "#4CAF50";
+        _colourChoices = [.. FacilityColours
+            .Where(colour => !_facilities.Any(f => string.Equals(f.Color, colour, StringComparison.OrdinalIgnoreCase)))
+            .Select(colour => new MudColor(colour))];
+        _newFacilityColour = _colourChoices.Count > 0 ? _colourChoices[0] : new MudColor(FacilityColours[0]);
         _showAddFacilityDialog = true;
     }
 
@@ -725,14 +776,14 @@
             await BookingsClient.AddFacilityAsync(new AddFacilityRequest(
                 _newFacilityName.Trim(),
                 _newFacilityDescription.Trim(),
-                _newFacilityColor));
+                GetNewFacilityColour()));
             _showAddFacilityDialog = false;
             Snackbar.Add($"Facility '{_newFacilityName}' added.", Severity.Success);
             await LoadDataAsync(loadFacilities: true);
         }
         catch (HttpRequestException)
         {
-            Snackbar.Add("Failed to add the facility. Check that its name and colour are unique and valid.", Severity.Error);
+            Snackbar.Add("Failed to add the facility. Check that no other facility has the same name.", Severity.Error);
         }
         finally
         {
@@ -742,20 +793,20 @@
 
     private void OpenCreateBookingDialog()
     {
-        OpenCreateBookingDialog(DateTime.Today);
+        OpenCreateBookingDialog(ClubTime.Today);
     }
 
-    private void OpenCreateBookingDialog(DateTime bookingDate)
+    private void OpenCreateBookingDialog(DateTime bookingDate, Guid? facilityId = null)
     {
         _editingBookingId = null;
-        _newBookingFacilityId = _facilities.FirstOrDefault()?.Id ?? Guid.Empty;
+        _newBookingFacilityId = facilityId ?? _facilities.FirstOrDefault()?.Id ?? Guid.Empty;
         _newBookingTitle = string.Empty;
-        _newBookingBookerName = _currentUserName;
         _newBookingContactName = _currentUserName;
         _newBookingStartDate = bookingDate.Date;
         _newBookingStartTime = TimeSpan.FromHours(9);
         _newBookingEndDate = bookingDate.Date;
         _newBookingEndTime = TimeSpan.FromHours(10);
+        _newBookingIsMultiDay = false;
         _newBookingIsRecurring = false;
         _newBookingRecurrenceDays.Clear();
         _newBookingRecurrenceEndDate = bookingDate.Date.AddDays(28);
@@ -770,18 +821,18 @@
             return;
         }
 
-        DateTime startsAt = ToBookingTime(_selectedBooking.StartsAtUtc);
-        DateTime endsAt = ToBookingTime(_selectedBooking.EndsAtUtc);
+        DateTime startsAt = ClubTime.ToLocal(_selectedBooking.StartsAtUtc);
+        DateTime endsAt = ClubTime.ToLocal(_selectedBooking.EndsAtUtc);
 
         _editingBookingId = _selectedBooking.Id;
         _newBookingFacilityId = _selectedBooking.FacilityId;
         _newBookingTitle = _selectedBooking.Title;
-        _newBookingBookerName = _selectedBooking.BookerName;
         _newBookingContactName = _selectedBooking.ContactName;
         _newBookingStartDate = startsAt.Date;
         _newBookingStartTime = startsAt.TimeOfDay;
         _newBookingEndDate = endsAt.Date;
         _newBookingEndTime = endsAt.TimeOfDay;
+        _newBookingIsMultiDay = endsAt.Date != startsAt.Date;
         _newBookingIsPublic = _selectedBooking.IsPublic;
         _showBookingDetailsDialog = false;
         _showCreateBookingDialog = true;
@@ -804,7 +855,12 @@
 
     private Task OnBookingStartDateChanged(DateTime? date)
     {
-        _newBookingStartDate = date ?? DateTime.Today;
+        _newBookingStartDate = date ?? ClubTime.Today;
+        if (!_newBookingIsMultiDay)
+        {
+            _newBookingEndDate = _newBookingStartDate;
+        }
+
         if (_newBookingIsRecurring && _newBookingRecurrenceDays.Count == 0)
         {
             _newBookingRecurrenceDays.Add(_newBookingStartDate.Value.DayOfWeek);
@@ -824,6 +880,12 @@
         _newBookingStartTime = time ?? TimeSpan.FromHours(9);
         EnsureMinimumBookingEnd();
         return Task.CompletedTask;
+    }
+
+    private void OnMultiDayChanged(bool isMultiDay)
+    {
+        _newBookingIsMultiDay = isMultiDay;
+        _newBookingEndDate = isMultiDay ? _newBookingStartDate?.AddDays(1) : _newBookingStartDate;
     }
 
     private Task OnRecurringChanged(bool isRecurring)
@@ -865,6 +927,8 @@
 
         _newBookingEndDate = minimumEnd.Date;
         _newBookingEndTime = minimumEnd.TimeOfDay;
+        // An hour from 23:00 or later runs into the next day.
+        _newBookingIsMultiDay |= minimumEnd.Date != _newBookingStartDate.Value.Date;
     }
 
     private void OpenBookingDetails(BookingItemResponse booking)
@@ -893,7 +957,7 @@
             Snackbar.Add($"Booking '{_selectedBooking.Title}' deleted.", Severity.Success);
             _showDeleteBookingDialog = false;
             _selectedBooking = null;
-            await LoadDataAsync();
+            await ReloadAsync();
         }
         catch (HttpRequestException)
         {
@@ -905,20 +969,15 @@
         }
     }
 
-    private async Task ApproveSelectedBookingAsync()
+    private async Task ApproveBookingAsync(BookingItemResponse booking)
     {
-        if (_selectedBooking is null)
-        {
-            return;
-        }
-
         _isSaving = true;
         try
         {
-            await BookingsClient.ApproveBookingAsync(_selectedBooking.Id);
-            Snackbar.Add($"Booking '{_selectedBooking.Title}' approved.", Severity.Success);
+            await BookingsClient.ApproveBookingAsync(booking.Id);
+            Snackbar.Add($"Booking '{booking.Title}' approved.", Severity.Success);
             _showBookingDetailsDialog = false;
-            await LoadDataAsync();
+            await ReloadAsync();
         }
         catch (HttpRequestException)
         {
@@ -934,7 +993,6 @@
     {
         if (_newBookingFacilityId == Guid.Empty ||
             string.IsNullOrWhiteSpace(_newBookingTitle) ||
-            string.IsNullOrWhiteSpace(_newBookingBookerName) ||
             string.IsNullOrWhiteSpace(_newBookingContactName) ||
             _newBookingStartDate is null ||
             _newBookingStartTime is null ||
@@ -962,12 +1020,12 @@
             return;
         }
 
-        DateTime startsAt = ToUtc(_newBookingStartDate.Value.Date.Add(_newBookingStartTime.Value));
-        DateTime endsAt = ToUtc(_newBookingEndDate.Value.Date.Add(_newBookingEndTime.Value));
+        DateTime startsAt = ClubTime.ToUtc(_newBookingStartDate.Value.Date.Add(_newBookingStartTime.Value));
+        DateTime endsAt = ClubTime.ToUtc(_newBookingEndDate.Value.Date.Add(_newBookingEndTime.Value));
 
         if (endsAt <= startsAt)
         {
-            Snackbar.Add("The booking end must be after its start.", Severity.Warning);
+            Snackbar.Add("The booking must end after it starts. If it runs past midnight, turn on \"Ends on a different day\".", Severity.Warning);
             return;
         }
 
@@ -1007,7 +1065,7 @@
                     : $"Booking '{_newBookingTitle}' created.",
                 Severity.Success);
             _editingBookingId = null;
-            await LoadDataAsync();
+            await ReloadAsync();
         }
         catch (HttpRequestException exception)
         {
@@ -1027,19 +1085,6 @@
 
     private static int GetMondayBasedDayOfWeek(DateTime date) =>
         ((int)date.DayOfWeek + 6) % 7 + 1;
-
-    private static DateTime ToBookingTime(DateTime utcDateTime) =>
-        TimeZoneInfo.ConvertTimeFromUtc(
-            DateTime.SpecifyKind(utcDateTime, DateTimeKind.Utc),
-            BookingTimeZone);
-
-    private static DateTime ToUtc(DateTime bookingDateTime) =>
-        TimeZoneInfo.ConvertTimeToUtc(
-            DateTime.SpecifyKind(bookingDateTime, DateTimeKind.Unspecified),
-            BookingTimeZone);
-
-    private static readonly TimeZoneInfo BookingTimeZone =
-        TimeZoneInfo.FindSystemTimeZoneById("Europe/Dublin");
 
     private enum CalendarView
     {

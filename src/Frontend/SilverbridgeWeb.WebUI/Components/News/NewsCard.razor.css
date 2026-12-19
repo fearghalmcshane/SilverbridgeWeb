@@ -1,0 +1,145 @@
+.news-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 1rem;
+    background: var(--mud-palette-surface);
+}
+
+.news-card:hover {
+    border-color: var(--mud-palette-primary);
+}
+
+.news-card:has(.news-card__link:focus-visible) {
+    outline: 3px solid var(--silverbridge-yellow);
+    outline-offset: 3px;
+}
+
+.news-card__media {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--mud-palette-background-gray);
+}
+
+.news-card__placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mud-palette-primary) 14%, var(--mud-palette-surface));
+}
+
+.news-card__placeholder ::deep .mud-icon-root {
+    width: 4rem;
+    height: 4rem;
+    font-size: 4rem;
+    opacity: .75;
+}
+
+.news-card__media img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.news-card__media img[hidden] {
+    display: none;
+}
+
+.news-card__backdrop {
+    object-fit: cover;
+    filter: blur(24px) brightness(.6);
+    /* Pushes the soft edge of the blur outside the frame. */
+    transform: scale(1.2);
+}
+
+.news-card__image {
+    object-fit: contain;
+}
+
+.news-card__body {
+    flex: 1;
+    min-width: 0;
+    padding: 1.25rem;
+}
+
+.news-card__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    color: var(--mud-palette-text-secondary);
+    font-size: .82rem;
+}
+
+.news-card__meta span {
+    color: var(--mud-palette-primary);
+    font-weight: 700;
+}
+
+h2,
+h3 {
+    margin: .75rem 0 .6rem;
+    font-size: 1.3rem;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.news-card__link {
+    color: inherit;
+    text-decoration: none;
+}
+
+/* The title link covers the card, so the picture and text are clickable without a second link. */
+.news-card__link::after {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    content: "";
+}
+
+.news-card:hover .news-card__link {
+    text-decoration: underline;
+}
+
+.news-card__link:focus-visible {
+    outline: none;
+}
+
+.news-card__score {
+    margin: 0 0 .65rem;
+    font-weight: 700;
+}
+
+.news-card__summary {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--mud-palette-text-secondary);
+    line-height: 1.6;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+}
+
+@media (min-width: 900px) {
+    .news-card--wide {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    }
+
+    .news-card--wide .news-card__body {
+        align-self: center;
+        padding: 2.5rem;
+    }
+
+    .news-card--wide :is(h2, h3) {
+        font-size: 2rem;
+    }
+}

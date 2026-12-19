@@ -1,6 +1,8 @@
 @page "/"
+@using SilverbridgeWeb.WebUI.Components.Fixtures
 @using SilverbridgeWeb.WebUI.Components.News
 @using SilverbridgeWeb.WebUI.Components.ScoreConnect
+@using SilverbridgeWeb.WebUI.Layout
 
 <PageTitle>Silverbridge Harps GAC</PageTitle>
 
@@ -30,7 +32,9 @@
         </div>
     </section>
 
-    <MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="home-content">
+    <div class="page-container home-content">
+        <MatchSummary />
+
         <section class="home-welcome" aria-labelledby="welcome-title">
             <div>
                 <p class="home-welcome__eyebrow">At the heart of Silverbridge</p>
@@ -46,5 +50,31 @@
         <section class="home-news" aria-label="Latest club news">
             <RecentNewsSummary MaxArticles="3" />
         </section>
-    </MudContainer>
+
+        <nav class="home-links" aria-label="Popular links">
+            @foreach (NavigationItem link in _quickLinks)
+            {
+                <a href="@link.Href" target="@(link.IsExternal ? "_blank" : null)" rel="@(link.IsExternal ? "noopener noreferrer" : null)">
+                    <MudIcon Icon="@link.Icon" Color="Color.Primary" aria-hidden="true" />
+                    <span>
+                        @link.Title
+                        @if (link.IsExternal)
+                        {
+                            <span class="visually-hidden">(opens in a new tab)</span>
+                        }
+                    </span>
+                </a>
+            }
+        </nav>
+    </div>
 </div>
+
+@code {
+    private static readonly NavigationItem[] _quickLinks =
+    [
+        SiteNavigation.ClubLotto,
+        SiteNavigation.Gym,
+        SiteNavigation.ClubKeeley,
+        SiteNavigation.OneillsShop
+    ];
+}

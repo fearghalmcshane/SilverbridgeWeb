@@ -1,0 +1,128 @@
+.facility-week {
+    overflow-x: auto;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 1rem;
+    background: var(--mud-palette-surface);
+}
+
+.facility-week:focus-visible,
+.facility-week__add:focus-visible {
+    outline: 3px solid var(--mud-palette-primary);
+    outline-offset: -3px;
+}
+
+.facility-week[aria-busy="true"] tbody {
+    opacity: .45;
+}
+
+.facility-week table {
+    width: 100%;
+    min-width: 66rem;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.facility-week th,
+.facility-week td {
+    padding: .6rem;
+    border-bottom: 1px solid var(--mud-palette-lines-default);
+    border-inline-start: 1px solid var(--mud-palette-lines-default);
+    text-align: start;
+    vertical-align: top;
+}
+
+.facility-week tr > :first-child {
+    position: sticky;
+    z-index: 1;
+    inset-inline-start: 0;
+    width: 8.5rem;
+    border-inline-start: 0;
+    background: var(--mud-palette-surface);
+}
+
+.facility-week tbody tr:last-child > * {
+    border-bottom: 0;
+}
+
+.facility-week thead span,
+.facility-week thead strong {
+    display: block;
+}
+
+.facility-week thead span {
+    color: var(--mud-palette-text-secondary);
+    font-size: .85rem;
+    font-weight: 500;
+}
+
+.facility-week tbody th {
+    box-shadow: inset .3rem 0 0 var(--facility-colour);
+    padding-inline-start: 1rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.facility-week .facility-week__today {
+    background: color-mix(in srgb, var(--mud-palette-primary) 8%, transparent);
+}
+
+.facility-week thead .facility-week__today {
+    box-shadow: inset 0 3px 0 var(--mud-palette-primary);
+}
+
+.facility-week__cell {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    min-height: 5.5rem;
+}
+
+.facility-week__bar {
+    position: relative;
+    flex: 0 0 auto;
+    overflow: hidden;
+    height: .4rem;
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 14%, transparent);
+}
+
+.facility-week__bar span {
+    position: absolute;
+    inset-block: 0;
+    background: var(--facility-colour);
+}
+
+.facility-week__add {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: .2rem;
+    min-height: 2rem;
+    padding: 0 .5rem 0 .25rem;
+    border: 0;
+    border-radius: .5rem;
+    background: transparent;
+    color: var(--mud-palette-primary);
+    font: inherit;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.facility-week__add:hover {
+    background: color-mix(in srgb, var(--mud-palette-primary) 18%, var(--mud-palette-surface));
+}
+
+.facility-week__key {
+    margin: .75rem 0 0;
+    color: var(--mud-palette-text-secondary);
+    font-size: .85rem;
+}
+
+/* The page shows its day-by-day agenda instead. Keep in step with FacilityBookings.razor.css. */
+@media (max-width: 700px) {
+    .facility-week,
+    .facility-week__key {
+        display: none;
+    }
+}

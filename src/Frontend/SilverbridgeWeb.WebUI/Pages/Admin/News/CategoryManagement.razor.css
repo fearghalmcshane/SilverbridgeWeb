@@ -2,15 +2,15 @@
     padding-block: 2rem 3rem;
 }
 
-.category-card {
+::deep .category-card {
     border-radius: 1rem;
 }
 
-.category-table-card {
+::deep .category-table-card {
     overflow: hidden;
 }
 
-.category-submit {
+::deep .category-submit {
     margin-block-start: 1.25rem;
 }
 
@@ -23,7 +23,7 @@
         padding-block: 1.25rem 2rem;
     }
 
-    .category-submit {
+    ::deep .category-submit {
         width: 100%;
     }
 }

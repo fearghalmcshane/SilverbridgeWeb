@@ -1,376 +1,198 @@
 @page "/fixtures"
+@using System.Globalization
+@using SilverbridgeWeb.WebUI.Components.Fixtures
 @using SilverbridgeWeb.WebUI.Services.ApiClients
 @inject FoireannApiClient FoireannClient
-@inject ISnackbar Snackbar
 
 <PageTitle>Fixtures & Results - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="fixtures-page">
+<div class="page-container fixtures-page">
     <PageHeader Eyebrow="Follow the teams" Title="Fixtures &amp; results"
                 Description="Upcoming games and recent results across Silverbridge Harps teams." />
 
-    <MudTabs Elevation="0" Rounded="true" ApplyEffectsToContainer="true" Class="fixtures-tabs"
-             ActivePanelIndexChanged="OnTabChanged">
+    <div class="fixture-filters">
+        <MudChipSet T="string" SelectionMode="SelectionMode.SingleSelection" SelectedValue="@_activity"
+                    SelectedValueChanged="OnActivityChanged">
+            <MudChip T="string" Value="@((string?)null)" Default="true" Color="Color.Primary" Variant="Variant.Outlined">All</MudChip>
+            <MudChip T="string" Value="@("football")" Color="Color.Primary" Variant="Variant.Outlined">Football</MudChip>
+            <MudChip T="string" Value="@("ladies_football")" Color="Color.Primary" Variant="Variant.Outlined">Ladies Football</MudChip>
+        </MudChipSet>
 
-        <!-- ───────────── UPCOMING FIXTURES TAB ───────────── -->
-        <MudTabPanel Text="Upcoming Fixtures" Icon="@Icons.Material.Filled.CalendarMonth">
-            @RenderFilters()
-            @if (fixturesLoading)
-            {
-                <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading upcoming fixtures" />
-            }
-            else
-            {
-                @RenderCards(upcomingFixtures, "No upcoming fixtures in the next 30 days.")
-                @RenderPagination(upcomingFixtures, upcomingPage, OnUpcomingPageChanged)
-            }
+        <div class="fixture-filters__competition">
+            <MudSelect T="string" Label="Competition" Value="_competitionId" ValueChanged="OnCompetitionChanged"
+                       ToStringFunc="@(id => _competitions.GetValueOrDefault(id ?? string.Empty) ?? id)" Clearable="true"
+                       Variant="Variant.Outlined" Margin="Margin.Dense">
+                @foreach ((string id, string name) in _competitions.OrderBy(competition => competition.Value))
+                {
+                    <MudSelectItem T="string" Value="@id">@name</MudSelectItem>
+                }
+            </MudSelect>
+        </div>
+    </div>
+
+    <MudTabs Elevation="0" Class="fixtures-tabs" TabPanelsClass="fixtures-panel">
+        <MudTabPanel Text="Upcoming fixtures" Icon="@Icons.Material.Filled.CalendarMonth">
+            @RenderListing(_upcoming, OnUpcomingPageChanged)
         </MudTabPanel>
-
-        <!-- ───────────── RESULTS TAB ───────────── -->
         <MudTabPanel Text="Results" Icon="@Icons.Material.Filled.EmojiEvents">
-            @RenderFilters()
-            @if (resultsLoading)
-            {
-                <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading recent results" />
-            }
-            else
-            {
-                @RenderCards(recentResults, "No results in the past 14 days.")
-                @RenderPagination(recentResults, resultsPage, OnResultsPageChanged)
-            }
+            @RenderListing(_results, OnResultsPageChanged)
         </MudTabPanel>
-
     </MudTabs>
-</MudContainer>
+</div>
 
-@* ── Shared filter bar (re-used by both tabs via RenderFragments) ── *@
 @code {
-    // ── Tab state ──────────────────────────────────────────────────
-    private int activeTab;
+    private static readonly CultureInfo _culture = CultureInfo.GetCultureInfo("en-GB");
 
-    // ── Filter state ───────────────────────────────────────────────
-    private string? activityFilter;
-    private string? competitionId;
+    private readonly ListingState _upcoming = new(
+        LoadingLabel: "Loading upcoming fixtures",
+        EmptyTitle: "No fixtures scheduled",
+        EmptyDescription: "New fixtures appear here as soon as they are announced.",
+        FallbackNote: "No games in the next 30 days. These are the next ones scheduled.",
+        ErrorTitle: "Fixtures are unavailable");
 
-    // ── Data state ─────────────────────────────────────────────────
-    private FoireannPagedResponse<FoireannFixtureDto>? upcomingFixtures;
-    private FoireannPagedResponse<FoireannFixtureDto>? recentResults;
+    private readonly ListingState _results = new(
+        LoadingLabel: "Loading recent results",
+        EmptyTitle: "No results yet",
+        EmptyDescription: "Results appear here after each game.",
+        FallbackNote: "No games in the past 14 days. These are the most recent results.",
+        ErrorTitle: "Results are unavailable");
 
-    private IEnumerable<FoireannCompetitionDto> AvailableCompetitions =>
-        (upcomingFixtures?.Data ?? [])
-            .Concat(recentResults?.Data ?? [])
-            .Where(f => f.Competition is not null)
-            .Select(f => f.Competition!)
-            .DistinctBy(c => c.Id)
-            .OrderBy(c => c.Name);
+    // Every competition seen so far, so choosing one doesn't empty the list of the others.
+    private readonly Dictionary<string, string> _competitions = [];
 
-    private bool fixturesLoading = true;
-    private bool resultsLoading = true;
+    private string? _activity;
+    private string? _competitionId;
 
-    private int upcomingPage;
-    private int resultsPage;
+    protected override Task OnInitializedAsync() => ReloadAsync();
 
-    // ── Lifecycle ──────────────────────────────────────────────────
-    protected override async Task OnInitializedAsync()
+    private Task ReloadAsync()
     {
-        await Task.WhenAll(LoadUpcomingAsync(), LoadResultsAsync());
+        _upcoming.Page = 0;
+        _results.Page = 0;
+        return Task.WhenAll(LoadUpcomingAsync(), LoadResultsAsync());
     }
 
-    // ── Data loading ───────────────────────────────────────────────
-    private async Task LoadUpcomingAsync()
+    private Task LoadUpcomingAsync() =>
+        LoadAsync(_upcoming, () => FoireannClient.GetUpcomingAsync(_competitionId, _activity, _upcoming.Page));
+
+    private Task LoadResultsAsync() =>
+        LoadAsync(_results, () => FoireannClient.GetRecentResultsAsync(_competitionId, _activity, _results.Page));
+
+    private async Task LoadAsync(ListingState state, Func<Task<FixtureListing>> load)
     {
+        int request = ++state.Request;
+        state.IsLoading = true;
+        state.HasError = false;
+
         try
         {
-            fixturesLoading = true;
-            DateTime fromLocal = ClubTime.Today;
-            string from = ClubTime.ToUtcIso(fromLocal);
-            string to = ClubTime.ToUtcIso(fromLocal.AddDays(31).AddSeconds(-1));
-            upcomingFixtures = await FoireannClient.GetFixturesAsync(
-                isResult: false,
-                startDateFrom: from,
-                startDateTo: to,
-                competitionId: competitionId,
-                activity: activityFilter,
-                page: upcomingPage,
-                size: 50,
-                sort: "startDate,asc");
+            FixtureListing listing = await load();
+            if (request != state.Request)
+            {
+                return;
+            }
+
+            state.Listing = listing;
+            foreach (FoireannCompetitionDto competition in listing.Fixtures.Select(fixture => fixture.Competition).OfType<FoireannCompetitionDto>())
+            {
+                _competitions[competition.Id] = competition.Name ?? competition.Id;
+            }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Snackbar.Add($"Failed to load fixtures: {ex.Message}", Severity.Error);
+            if (request != state.Request)
+            {
+                return;
+            }
+
+            state.HasError = true;
         }
-        finally
+
+        state.IsLoading = false;
+        StateHasChanged();
+    }
+
+    private Task OnActivityChanged(string? value)
+    {
+        _activity = value;
+        return ReloadAsync();
+    }
+
+    private Task OnCompetitionChanged(string? value)
+    {
+        _competitionId = value;
+        return ReloadAsync();
+    }
+
+    private Task OnUpcomingPageChanged(int page)
+    {
+        _upcoming.Page = page - 1;
+        return LoadUpcomingAsync();
+    }
+
+    private Task OnResultsPageChanged(int page)
+    {
+        _results.Page = page - 1;
+        return LoadResultsAsync();
+    }
+
+    private RenderFragment RenderListing(ListingState state, Func<int, Task> onPageChanged) => __builder =>
+    {
+        if (state.IsLoading)
         {
-            fixturesLoading = false;
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@state.LoadingLabel" />
         }
-    }
-
-    private async Task LoadResultsAsync()
-    {
-        try
+        else if (state.HasError)
         {
-            resultsLoading = true;
-            DateTime todayLocal = ClubTime.Today;
-            string from = ClubTime.ToUtcIso(todayLocal.AddDays(-14));
-            string to = ClubTime.ToUtcIso(todayLocal.AddDays(1).AddSeconds(-1));
-            recentResults = await FoireannClient.GetFixturesAsync(
-                isResult: true,
-                startDateFrom: from,
-                startDateTo: to,
-                competitionId: competitionId,
-                activity: activityFilter,
-                page: resultsPage,
-                size: 50,
-                sort: "startDate,desc");
+            <StatePanel Title="@state.ErrorTitle" Description="We could not reach the GAA fixtures service. Please try again shortly."
+                        Icon="@Icons.Material.Outlined.CloudOff" IconColor="Color.Error" Role="alert" />
         }
-        catch (Exception ex)
+        else if (state.Listing is not { Fixtures.Count: > 0 })
         {
-            Snackbar.Add($"Failed to load results: {ex.Message}", Severity.Error);
-        }
-        finally
-        {
-            resultsLoading = false;
-        }
-    }
-
-    private Task ReloadActiveTab()
-    {
-        upcomingPage = 0;
-        resultsPage = 0;
-        return activeTab == 0 ? LoadUpcomingAsync() : LoadResultsAsync();
-    }
-
-    // ── Event handlers ─────────────────────────────────────────────
-    private async Task OnTabChanged(int index)
-    {
-        activeTab = index;
-        // Lazily kick off load only when switching if data already stale
-        // (data is pre-loaded on init so no extra call needed in most cases)
-        await Task.CompletedTask;
-    }
-
-    private async Task OnActivityFilterChanged(string? value)
-    {
-        activityFilter = value;
-        await ReloadActiveTab();
-    }
-
-    private async Task OnCompetitionChanged(string value)
-    {
-        competitionId = value;
-        await ReloadActiveTab();
-    }
-
-    private async Task OnUpcomingPageChanged(int newPage)
-    {
-        upcomingPage = newPage - 1;
-        await LoadUpcomingAsync();
-    }
-
-    private async Task OnResultsPageChanged(int newPage)
-    {
-        resultsPage = newPage - 1;
-        await LoadResultsAsync();
-    }
-
-    // ── Render fragments ───────────────────────────────────────────
-    private RenderFragment RenderFilters() => __builder =>
-    {
-        <div class="fixture-filters">
-            <MudChipSet T="string" SelectionMode="SelectionMode.SingleSelection" SelectedValue="@activityFilter"
-                        SelectedValueChanged="OnActivityFilterChanged">
-                <MudChip T="string" Value="@((string?)null)" Default="true" Color="Color.Primary" Variant="Variant.Filled">All
-                </MudChip>
-                <MudChip T="string" Value="@("football")" Color="Color.Primary" Variant="Variant.Outlined">Football</MudChip>
-                <MudChip T="string" Value="@("ladies_football")" Color="Color.Secondary" Variant="Variant.Outlined">Ladies
-                    Football</MudChip>
-                </MudChipSet>
-
-                <MudSelect T="string" Label="Competition" Value="competitionId" ValueChanged="OnCompetitionChanged"
-                           ToStringFunc="@(id => AvailableCompetitions.FirstOrDefault(c => c.Id == id)?.Name ?? id)" Clearable="true"
-                           Dense="true" Class="fixture-filters__competition">
-                    @foreach (var comp in AvailableCompetitions)
-                    {
-                        <MudSelectItem T="string" Value="@comp.Id">@comp.Name</MudSelectItem>
-                    }
-                </MudSelect>
-            </div>
-        }
-        ;
-
-    private static RenderFragment RenderCards(FoireannPagedResponse<FoireannFixtureDto>? data, string emptyMessage) =>
-__builder =>
-    {
-        if (data == null || data.Data.Count == 0)
-        {
-            <StatePanel Title="Nothing scheduled" Description="@emptyMessage" Icon="@Icons.Material.Outlined.EventBusy" />
+            <StatePanel Title="@state.EmptyTitle" Description="@state.EmptyDescription" Icon="@Icons.Material.Outlined.EventBusy" />
         }
         else
         {
-            // Group by date
-            var grouped = data.Data
-                .GroupBy(f => f.StartDate.HasValue
-                    ? ClubTime.ToLocal(f.StartDate.Value).Date
-                    : DateTime.MaxValue.Date)
-                .OrderBy(g => g.Key);
-
-            @foreach (var group in grouped)
+            @if (state.Listing.IsFallback)
             {
-                string dateLabel = group.Key == DateTime.MaxValue.Date
-                    ? "Date TBC"
-                    : group.Key.ToString("dddd, d MMMM yyyy");
+                <p class="fixtures-note">@state.FallbackNote</p>
+            }
 
-                <h2 class="fixture-date">@dateLabel</h2>
+            @* The API already sorts by date and GroupBy keeps that order: soonest fixture, or latest result, first. *@
+            @foreach (IGrouping<DateTime?, FoireannFixtureDto> day in state.Listing.Fixtures.GroupBy(
+                fixture => fixture.StartDate is { } start ? ClubTime.ToLocal(start).Date : (DateTime?)null))
+            {
+                <section class="fixture-day">
+                    <h2 class="fixture-date">@(day.Key?.ToString("dddd d MMMM yyyy", _culture) ?? "Date to be confirmed")</h2>
+                    <div class="fixture-day__games">
+                        @foreach (FoireannFixtureDto fixture in day)
+                        {
+                            <FixtureCard @key="fixture.Id" Fixture="fixture" />
+                        }
+                    </div>
+                </section>
+            }
 
-                @foreach (var fixture in group)
-                {
-                    <MudCard Elevation="0" Class="fixture-card">
-                        <MudCardContent>
-
-                            @* ── Competition / meta row ── *@
-                            <div class="fixture-card__meta">
-                                <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                    @(fixture.Competition?.Name ?? fixture.Division?.Name)
-                                    @if (!string.IsNullOrEmpty(fixture.Round))
-                                    {
-                                        <span> · @fixture.Round</span>
-                                    }
-                                </MudText>
-                                <div class="fixture-card__status">
-                                    @if (fixture.IsPostponed == true)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Filled">Postponed</MudChip>
-                                    }
-                                    @if (fixture.IsAbandoned == true)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Filled">Abandoned</MudChip>
-                                    }
-                                    @if (fixture.IsReplay == true)
-                                    {
-                                        <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Filled">Replay</MudChip>
-                                    }
-                                    @if (fixture.StartDate.HasValue)
-                                    {
-                                        <MudText Typo="Typo.caption" Class="mud-text-secondary">
-                                            @ClubTime.ToLocal(fixture.StartDate.Value).ToString("HH:mm")
-                                        </MudText>
-                                    }
-                                </div>
-                            </div>
-
-                            @* ── Match row ── *@
-                            <div class="fixture-card__match">
-
-                                @* Home team *@
-                                <div class="fixture-card__team">
-                                    <MudAvatar Class="fixture-card__avatar" Color="Color.Primary"
-                                               Variant="@(string.IsNullOrEmpty(fixture.HomeTeam?.Logo) ? Variant.Filled : Variant.Text)">
-                                        @if (!string.IsNullOrEmpty(fixture.HomeTeam?.Logo))
-                                        {
-                                            <img src="@fixture.HomeTeam.Logo"
-                                                 alt="@($"{fixture.HomeTeam?.Name ?? fixture.HomeTeamFallbackName} crest")" />
-                                        }
-                                        else
-                                        {
-                                            @GetInitials(fixture.HomeTeam?.Name ?? fixture.HomeTeamFallbackName)
-                                        }
-                                    </MudAvatar>
-                                    <MudText Typo="Typo.body2" Align="Align.Center" Class="fixture-card__team-name">
-                                        @(fixture.HomeTeam?.Name ?? fixture.HomeTeamFallbackName ?? "TBC")
-                                    </MudText>
-                                </div>
-
-                                @* Score / versus *@
-                                <div class="fixture-card__score">
-                                    @if (fixture.IsResult)
-                                    {
-                                        <div class="fixture-card__scoreline">
-                                            <MudText Typo="Typo.h5">
-                                                @FormatScore(fixture.HomeTeam)
-                                            </MudText>
-                                            <MudText Typo="Typo.caption" Class="mud-text-secondary px-1">FT</MudText>
-                                            <MudText Typo="Typo.h5">
-                                                @FormatScore(fixture.AwayTeam)
-                                            </MudText>
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <MudText Typo="Typo.h5" Class="fixture-card__versus">
-                                            vs
-                                        </MudText>
-                                    }
-                                </div>
-
-                                @* Away team *@
-                                <div class="fixture-card__team">
-                                    <MudAvatar Class="fixture-card__avatar" Color="Color.Secondary"
-                                               Variant="@(string.IsNullOrEmpty(fixture.AwayTeam?.Logo) ? Variant.Filled : Variant.Text)">
-                                        @if (!string.IsNullOrEmpty(fixture.AwayTeam?.Logo))
-                                        {
-                                            <img src="@fixture.AwayTeam.Logo"
-                                                 alt="@($"{fixture.AwayTeam?.Name ?? fixture.AwayTeamFallbackName} crest")" />
-                                        }
-                                        else
-                                        {
-                                            @GetInitials(fixture.AwayTeam?.Name ?? fixture.AwayTeamFallbackName)
-                                        }
-                                    </MudAvatar>
-                                    <MudText Typo="Typo.body2" Align="Align.Center" Class="fixture-card__team-name">
-                                        @(fixture.AwayTeam?.Name ?? fixture.AwayTeamFallbackName ?? "TBC")
-                                    </MudText>
-                                </div>
-
-                            </div>
-
-                            @* ── Venue / referee row ── *@
-                            @if (!string.IsNullOrEmpty(fixture.Place?.Name) || !string.IsNullOrEmpty(fixture.RefereeName))
-                            {
-                                <div class="fixture-card__details">
-                                    @if (!string.IsNullOrEmpty(fixture.Place?.Name))
-                                    {
-                                        <MudIcon Icon="@Icons.Material.Outlined.Place" Size="Size.Small" />
-                                        <MudText Typo="Typo.caption">@fixture.Place!.Name</MudText>
-                                    }
-                                    @if (!string.IsNullOrEmpty(fixture.RefereeName))
-                                    {
-                                        <MudText Typo="Typo.caption" Class="ml-2">Ref: @fixture.RefereeName</MudText>
-                                    }
-                                </div>
-                            }
-
-                        </MudCardContent>
-                    </MudCard>
-                }
+            @if (state.Listing.TotalPages > 1)
+            {
+                <MudPagination Class="mt-4 mb-2 d-flex justify-center" Count="@((int)state.Listing.TotalPages)" Selected="@(state.Page + 1)"
+                               SelectedChanged="onPageChanged" />
             }
         }
     };
 
-    private RenderFragment RenderPagination(
-        FoireannPagedResponse<FoireannFixtureDto>? data,
-        int page,
-        Func<int, Task> onPageChanged) => __builder =>
+    private sealed record ListingState(
+        string LoadingLabel, string EmptyTitle, string EmptyDescription, string FallbackNote, string ErrorTitle)
     {
-        if (data != null && data.Page.TotalPages > 1)
-        {
-            <MudPagination Class="mt-4 mb-2 d-flex justify-center" Count="@((int)data.Page.TotalPages)" Selected="@(page + 1)"
-                           SelectedChanged="onPageChanged" />
-        }
-    };
+        public bool IsLoading { get; set; } = true;
 
-    // ── Helpers ────────────────────────────────────────────────────
-    private static string FormatScore(FoireannTeamDto? team)
-    {
-        if (team == null) return "-";
-        return $"{team.Goals ?? 0}-{(team.Points ?? 0):D2}";
-    }
+        public bool HasError { get; set; }
 
-    private static string GetInitials(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name)) return "?";
-        var parts = name.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length >= 2
-            ? $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
-            : name[..Math.Min(2, name.Length)].ToUpperInvariant();
+        public int Page { get; set; }
+
+        /// <summary>Number of the latest request, so a slow earlier response can't overwrite a newer filter.</summary>
+        public int Request { get; set; }
+
+        public FixtureListing? Listing { get; set; }
     }
 }

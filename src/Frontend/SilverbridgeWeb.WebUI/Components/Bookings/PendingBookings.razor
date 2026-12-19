@@ -1,0 +1,76 @@
+@using SilverbridgeWeb.WebUI.Services
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+
+@if (LoadFailed)
+{
+    <p class="pending-bookings__error" role="alert">Pending requests could not be loaded. Reload the page to try again.</p>
+}
+else if (Bookings.Count > 0)
+{
+    <section class="pending-bookings" aria-labelledby="pending-bookings-title">
+        <h2 id="pending-bookings-title">
+            @(Bookings.Count == 1 ? "1 request is waiting for approval" : $"{Bookings.Count} requests are waiting for approval")
+        </h2>
+        <ul>
+            @foreach (BookingItemResponse booking in _showAll ? Bookings : Bookings.Take(CollapsedCount))
+            {
+                DateTime startsAt = ClubTime.ToLocal(booking.StartsAtUtc);
+                DateTime endsAt = ClubTime.ToLocal(booking.EndsAtUtc);
+                <li>
+                    <span class="pending-bookings__time">
+                        @startsAt.ToString("ddd d MMM yyyy, HH:mm")–@endsAt.ToString(endsAt.Date == startsAt.Date ? "HH:mm" : "ddd d MMM, HH:mm")
+                    </span>
+                    <span class="pending-bookings__details">
+                        <strong>@booking.Title</strong>
+                        <span>@GetFacilityName(booking.FacilityId)@(string.IsNullOrWhiteSpace(booking.ContactName) ? null : $", for {booking.ContactName}")</span>
+                    </span>
+                    <span class="pending-bookings__actions">
+                        <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => OnOpen.InvokeAsync(booking)"
+                                   aria-label="@($"Details of {booking.Title}, {startsAt:d MMMM}")">Details</MudButton>
+                        @if (CanApprove)
+                        {
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="IsSaving" OnClick="() => OnApprove.InvokeAsync(booking)"
+                                       aria-label="@($"Approve {booking.Title}, {startsAt:d MMMM}")">Approve</MudButton>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+        @if (Bookings.Count > CollapsedCount)
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="() => _showAll = !_showAll" aria-expanded="@(_showAll ? "true" : "false")">
+                @(_showAll ? "Show fewer" : $"Show all {Bookings.Count}")
+            </MudButton>
+        }
+    </section>
+}
+
+@code {
+    private const int CollapsedCount = 3;
+    private bool _showAll;
+
+    /// <summary>The pending bookings, soonest first.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BookingItemResponse> Bookings { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<FacilityBookingResponse> Facilities { get; set; } = [];
+
+    [Parameter]
+    public bool CanApprove { get; set; }
+
+    [Parameter]
+    public bool IsSaving { get; set; }
+
+    [Parameter]
+    public bool LoadFailed { get; set; }
+
+    [Parameter]
+    public EventCallback<BookingItemResponse> OnOpen { get; set; }
+
+    [Parameter]
+    public EventCallback<BookingItemResponse> OnApprove { get; set; }
+
+    private string GetFacilityName(Guid facilityId) =>
+        Facilities.FirstOrDefault(facility => facility.Id == facilityId)?.Name ?? "Unknown facility";
+}

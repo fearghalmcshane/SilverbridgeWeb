@@ -1,35 +1,37 @@
-<MudPaper Outlined="true"
-          Elevation="0"
-          Class="state-panel"
-          role="@Role"
-          aria-live="@AriaLive"
-          aria-labelledby="@_titleId">
-    <MudIcon Icon="@Icon"
-             Color="@IconColor"
-             Size="Size.Large"
-             Class="state-panel__icon"
-             aria-hidden="true" />
+<div class="state-panel-host">
+    <MudPaper Outlined="true"
+              Elevation="0"
+              Class="state-panel"
+              role="@Role"
+              aria-live="@AriaLive"
+              aria-labelledby="@_titleId">
+        <MudIcon Icon="@Icon"
+                 Color="@IconColor"
+                 Size="Size.Large"
+                 Class="state-panel__icon"
+                 aria-hidden="true" />
 
-    <MudText HtmlTag="h2" Typo="Typo.h5" id="@_titleId">@Title</MudText>
+        <MudText HtmlTag="h2" Typo="Typo.h5" id="@_titleId">@Title</MudText>
 
-    @if (!string.IsNullOrWhiteSpace(Description))
-    {
-        <MudText Typo="Typo.body1" Color="Color.Secondary" Class="state-panel__description">
-            @Description
-        </MudText>
-    }
+        @if (!string.IsNullOrWhiteSpace(Description))
+        {
+            <MudText Typo="Typo.body1" Color="Color.Secondary" Class="state-panel__description">
+                @Description
+            </MudText>
+        }
 
-    @if (Actions is not null)
-    {
-        <MudStack Row="true"
-                  Wrap="Wrap.Wrap"
-                  Justify="Justify.Center"
-                  Spacing="2"
-                  Class="state-panel__actions">
-            @Actions
-        </MudStack>
-    }
-</MudPaper>
+        @if (Actions is not null)
+        {
+            <MudStack Row="true"
+                      Wrap="Wrap.Wrap"
+                      Justify="Justify.Center"
+                      Spacing="2"
+                      Class="state-panel__actions">
+                @Actions
+            </MudStack>
+        }
+    </MudPaper>
+</div>
 
 @code {
     private readonly string _titleId = $"state-panel-title-{Guid.NewGuid():N}";

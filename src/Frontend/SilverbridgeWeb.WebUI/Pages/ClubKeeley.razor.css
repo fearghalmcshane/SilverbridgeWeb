@@ -59,3 +59,7 @@ li {
         grid-template-columns: 1.2fr .8fr;
     }
 }
+
+.keeley-story p + p {
+    margin-top: 1rem;
+}

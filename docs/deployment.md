@@ -71,6 +71,7 @@ Variables:
 | `TEST_SITE` | `true` (banner, `noindex`, disallow-all `robots.txt`) | `false` |
 | `CLERK_BACKFILL_ON_STARTUP` | `true` (imports existing Clerk users each deploy) | `false` |
 | `SOCIAL_AI_MODEL` | Optional. The OpenAI model for social post drafts | Optional |
+| `CONTACT_EMAIL` | Optional. Club email address shown on the contact page. Without it, the page only offers Facebook and WhatsApp | Optional |
 
 Repository variable `PRODUCTION_DEPLOY_TARGET=dokploy` switches on `release-production.yml`.
 

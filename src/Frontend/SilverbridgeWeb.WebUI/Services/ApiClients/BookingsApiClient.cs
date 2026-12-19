@@ -83,7 +83,8 @@ internal sealed class BookingsApiClient(HttpClient httpClient) : IApiClient
     }
 }
 
-internal sealed record FacilityBookingResponse
+#pragma warning disable CA1515 // Component parameters must be public, so the types they carry are too.
+public sealed record FacilityBookingResponse
 {
     public required Guid Id { get; init; }
     public required string Name { get; init; }
@@ -91,7 +92,7 @@ internal sealed record FacilityBookingResponse
     public required string Color { get; init; }
 }
 
-internal sealed record BookingItemResponse
+public sealed record BookingItemResponse
 {
     public required Guid Id { get; init; }
     public required Guid FacilityId { get; init; }
@@ -104,12 +105,14 @@ internal sealed record BookingItemResponse
     public required BookingStatus Status { get; init; }
 }
 
-internal enum BookingStatus
+public enum BookingStatus
 {
     Pending = 0,
     Confirmed = 1,
     Cancelled = 2
 }
+
+#pragma warning restore CA1515
 
 internal sealed record AddFacilityRequest(string Name, string Description, string Color);
 

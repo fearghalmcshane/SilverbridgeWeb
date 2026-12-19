@@ -2,18 +2,32 @@
 @implements IDisposable
 @inject ILiveScoreStatusProvider StatusProvider
 
-<MudNavLink Href="/live-score" Icon="@Icons.Material.Filled.Scoreboard" Match="NavLinkMatch.Prefix">
-    <span class="live-score-nav">
-        Live score
-        @if (_isLive)
-        {
-            <span class="live-dot" aria-hidden="true"></span>
-            <span class="visually-hidden">(game in progress)</span>
-        }
-    </span>
-</MudNavLink>
+@if (Compact)
+{
+    <NavLink class="desktop-nav__link" href="/live-score" Match="NavLinkMatch.Prefix">@Label</NavLink>
+}
+else
+{
+    <MudNavLink Href="/live-score" Icon="@Icons.Material.Filled.Scoreboard" Match="NavLinkMatch.Prefix">@Label</MudNavLink>
+}
 
 @code {
+    /// <summary>Renders a plain link for the desktop bar instead of a drawer item.</summary>
+    [Parameter]
+    public bool Compact { get; set; }
+
+    private RenderFragment Label => __builder =>
+    {
+        <span class="live-score-nav">
+            Live score
+            @if (_isLive)
+            {
+                <span class="live-dot" aria-hidden="true"></span>
+                <span class="visually-hidden">(game in progress)</span>
+            }
+        </span>
+    };
+
     private bool _isLive;
     private LiveScoreRefresher? _refresher;
 

@@ -1,0 +1,44 @@
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Bookings
+
+<button type="button" class="booking-block" style="@($"--facility-colour:{FacilityColour}")" @onclick="() => OnOpen.InvokeAsync(Booking)">
+    <span class="booking-block__time">@BookingSchedule.GetTimeLabel(Booking, Day)</span>
+    <span class="booking-block__title">
+        @if (Booking.IsPublic)
+        {
+            @Booking.Title
+        }
+        else
+        {
+            <MudIcon Icon="@Icons.Material.Filled.Lock" Size="Size.Small" aria-hidden="true" />
+            <text>Private</text>
+        }
+    </span>
+    @if (FacilityName is not null)
+    {
+        <span class="booking-block__facility">@FacilityName</span>
+    }
+    @if (Booking.Status == BookingStatus.Pending)
+    {
+        <span class="booking-block__pending">Pending</span>
+    }
+</button>
+
+@code {
+    [Parameter, EditorRequired]
+    public BookingItemResponse Booking { get; set; } = default!;
+
+    /// <summary>The day the block is shown on, so bookings over midnight show only that day's part.</summary>
+    [Parameter, EditorRequired]
+    public DateTime Day { get; set; }
+
+    [Parameter, EditorRequired]
+    public string FacilityColour { get; set; } = string.Empty;
+
+    /// <summary>Leave out where the layout already names the facility.</summary>
+    [Parameter]
+    public string? FacilityName { get; set; }
+
+    [Parameter]
+    public EventCallback<BookingItemResponse> OnOpen { get; set; }
+}

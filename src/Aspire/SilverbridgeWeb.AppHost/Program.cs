@@ -192,6 +192,8 @@ if (publishToCompose)
 {
     // "true" on the dev site: shows the test-site banner and asks search engines not to index it.
     IResourceBuilder<ParameterResource> testSite = builder.AddParameter("test-site", value: "false");
+    // Club address on the contact page. Empty leaves only the social channels there.
+    IResourceBuilder<ParameterResource> contactEmail = builder.AddParameter("contact-email", value: "");
     // "true" on the dev site to import existing Clerk users into the empty database on each deploy.
     IResourceBuilder<ParameterResource> clerkBackfill = builder.AddParameter("clerk-backfill-on-startup", value: "false");
 
@@ -207,6 +209,7 @@ if (publishToCompose)
     webUi
         .WithEnvironment("ASPNETCORE_FORWARDEDHEADERS_ENABLED", "true")
         .WithEnvironment("Site__IsTestSite", testSite)
+        .WithEnvironment("Site__ContactEmail", contactEmail)
         // Dokploy routes the domain to the container through Traefik on its own network, so nothing is published
         // on the host. Publishing a port would also bypass the host firewall.
         .PublishAsDockerComposeService((_, service) => service.Ports.Clear());

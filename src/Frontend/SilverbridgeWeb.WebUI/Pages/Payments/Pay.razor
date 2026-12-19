@@ -8,7 +8,7 @@
 
 <PageTitle>Make a payment - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Small" Class="pay-page">
+<div class="page-container page-container--focused pay-page">
     <PageHeader Eyebrow="Payments"
                 Title="Make a payment"
                 Description="Check the details below, then pay securely with Stripe." />
@@ -112,7 +112,7 @@
             Payments are handled by Stripe. Your card or bank details never reach this website, and Stripe emails you a receipt.
         </MudText>
     }
-</MudContainer>
+</div>
 
 @code {
     private const int MaxPreparingAttempts = 15;

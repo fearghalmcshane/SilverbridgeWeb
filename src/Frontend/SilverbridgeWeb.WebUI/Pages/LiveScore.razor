@@ -11,7 +11,7 @@
 
 <PageTitle>Live Score - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="live-score-page">
+<div class="page-container live-score-page">
     <PageHeader Eyebrow="Match day"
                 Title="Live score"
                 Description="Follow Silverbridge games live from the pitchside scoreboard.">
@@ -62,7 +62,7 @@
             </StatePanel>
         }
     </div>
-</MudContainer>
+</div>
 
 @code {
     private const string ShareModulePath = "./js/share.js";

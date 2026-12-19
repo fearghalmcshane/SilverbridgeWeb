@@ -79,7 +79,7 @@ None.
 
 ## WebUI usage
 
-[`BookingsApiClient`](../../src/Frontend/SilverbridgeWeb.WebUI/Services/ApiClients/BookingsApiClient.cs) calls every endpoint above. The WebUI mirrors the permission strings in [`AppPermissions.cs`](../../src/Frontend/SilverbridgeWeb.WebUI/Services/Authorization/AppPermissions.cs).
+[`BookingsApiClient`](../../src/Frontend/SilverbridgeWeb.WebUI/Services/ApiClients/BookingsApiClient.cs) calls every endpoint above. On [`FacilityBookings.razor`](../../src/Frontend/SilverbridgeWeb.WebUI/Pages/FacilityBookings.razor), the week view is a facility-by-day grid (a day-by-day agenda on phones), pending requests for the next 365 days are listed whatever dates are shown, and the form warns about clashes before saving. [`BookingSchedule`](../../src/Frontend/SilverbridgeWeb.WebUI/Services/Bookings/BookingSchedule.cs) repeats the `BookingRecurrence` rules for that warning, so change both together. The API still decides. The WebUI mirrors the permission strings in [`AppPermissions.cs`](../../src/Frontend/SilverbridgeWeb.WebUI/Services/Authorization/AppPermissions.cs).
 
 ## Tests
 

@@ -1,3 +1,12 @@
+/* Inter (SIL OFL 1.1, see wwwroot/fonts/inter-LICENSE.txt), self-hosted so every device shows the same face. */
+@font-face {
+    font-family: Inter;
+    src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
 :root {
     --silverbridge-blue: #263c9f;
     --silverbridge-yellow: #fccf02;
@@ -72,6 +81,16 @@ h1:focus,
     width: min(100%, var(--silverbridge-content-width));
     margin-inline: auto;
     padding: clamp(1.25rem, 3vw, 2.5rem);
+}
+
+/* Same shell edge as every other page, but forms and lists stop at a comfortable width. */
+.page-container--form > * {
+    max-width: 60rem;
+}
+
+/* Single-task pages such as checkout. */
+.page-container--focused {
+    max-width: 44rem;
 }
 
 .page-section {

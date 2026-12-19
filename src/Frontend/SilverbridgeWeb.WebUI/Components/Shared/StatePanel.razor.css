@@ -1,4 +1,4 @@
-.state-panel {
+::deep .state-panel {
     align-items: center;
     display: flex;
     flex-direction: column;

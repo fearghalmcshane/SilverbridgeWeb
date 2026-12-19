@@ -160,14 +160,15 @@ internal sealed class NewsApiClient(HttpClient httpClient) : IApiClient
     }
 }
 
-internal enum NewsArticleStatus
+#pragma warning disable CA1515, CA1054, CA1056 // Component parameters must be public, so the types they carry are too.
+public enum NewsArticleStatus
 {
     Draft = 0,
     Published = 1,
     Archived = 2
 }
 
-internal enum NewsArticleType
+public enum NewsArticleType
 {
     Standard = 0,
     MatchReport = 1
@@ -179,7 +180,7 @@ internal sealed record NewsArticleListResponse(
     int TotalCount,
     IReadOnlyCollection<NewsArticleSummaryResponse> Articles);
 
-internal sealed record NewsArticleSummaryResponse(
+public sealed record NewsArticleSummaryResponse(
     Guid Id,
     Guid CategoryId,
     string CategoryName,

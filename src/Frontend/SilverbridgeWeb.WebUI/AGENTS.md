@@ -10,8 +10,8 @@ Blazor **Interactive Server** with **MudBlazor** and a custom theme (blue `#263C
 |---|---|
 | `Pages/` | Routable pages (`@page`). Admin pages under `Pages/Admin/` |
 | `Components/Shared/` | `PageHeader`, `SectionHeader`, `StatePanel` and other shared building blocks |
-| `Components/News`, `Components/ScoreConnect` | Feature components |
-| `Layout/` | Main layout and navigation |
+| `Components/News`, `Components/Fixtures`, `Components/Bookings`, `Components/ScoreConnect` | Feature components |
+| `Layout/` | Main layout and navigation (links in `SiteNavigation.cs`) |
 | `Theme/`, `Services/Theme/` | MudBlazor palettes/tokens, light/dark preference (system default + persisted override) |
 | `Services/ApiClients/` | Typed `HttpClient`s for the API (one per backend module) |
 | `Services/Webhooks/` | Relays for Clerk, Team Tally, and Stripe webhooks → API |
@@ -23,6 +23,7 @@ Blazor **Interactive Server** with **MudBlazor** and a custom theme (blue `#263C
 ## Rules
 
 - **Pages:** use `PageHeader` / `SectionHeader` / `StatePanel` (loading, empty, error states), with **exactly one `h1`**, visible keyboard focus, and no horizontal scroll at **320px**.
+- **Page root and scoped CSS:** the root is a plain `<div class="page-container …">`, not `MudContainer`. Scoped rules for a class passed to a MudBlazor component need `::deep` (`ScopedCssTests` checks this).
 - **Dates:** show club and match dates via `ClubTime` (explicit `Europe/Dublin`), never server-local time or raw UTC.
 - **API access:** go through a typed client in `Services/ApiClients` registered in `Program.cs` with base address `https+http://silverbridgeweb-api/` (Aspire service discovery). Add `.AddHttpMessageHandler<AuthorizationHandler>()` when the endpoint needs the user's token.
 - **Resilience:** the standard resilience handler is on by default. Call `.RemoveAllResilienceHandlers()` for webhook relays (the provider retries) and non-retry-safe uploads (`NewsApiClient`).

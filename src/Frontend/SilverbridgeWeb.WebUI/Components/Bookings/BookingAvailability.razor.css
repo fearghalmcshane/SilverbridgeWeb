@@ -1,0 +1,30 @@
+.booking-availability {
+    padding: .85rem 1rem;
+    border-inline-start: .3rem solid var(--mud-palette-lines-inputs);
+    border-radius: .5rem;
+    background: color-mix(in srgb, var(--mud-palette-text-primary) 6%, transparent);
+    font-size: .9rem;
+}
+
+.booking-availability--free {
+    border-color: var(--mud-palette-success);
+    background: color-mix(in srgb, var(--mud-palette-success) 10%, transparent);
+}
+
+.booking-availability--clash {
+    border-color: var(--mud-palette-error);
+    background: color-mix(in srgb, var(--mud-palette-error) 10%, transparent);
+}
+
+.booking-availability p,
+.booking-availability ul {
+    margin: 0;
+}
+
+.booking-availability ul {
+    padding-inline-start: 1.25rem;
+}
+
+.booking-availability * + p {
+    margin-top: .5rem;
+}

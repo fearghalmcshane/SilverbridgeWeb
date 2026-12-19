@@ -10,132 +10,130 @@
 
 <PageTitle>Review social post - Silverbridge Harps GAC</PageTitle>
 
-<div class="review-social-post-page">
-    <MudContainer MaxWidth="MaxWidth.Medium">
-        <PageHeader Eyebrow="Social posts"
-                    Title="Review post"
-                    Description="Check the names, scores and dates against what was asked for. Drafts can contain mistakes.">
-            <Actions>
-                <MudButton Href="/admin/social" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">All posts</MudButton>
-            </Actions>
-        </PageHeader>
+<div class="page-container page-container--form review-social-post-page">
+    <PageHeader Eyebrow="Social posts"
+                Title="Review post"
+                Description="Check the names, scores and dates against what was asked for. Drafts can contain mistakes.">
+        <Actions>
+            <MudButton Href="/admin/social" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.ArrowBack">All posts</MudButton>
+        </Actions>
+    </PageHeader>
 
-        @if (_loading)
-        {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading the post" />
-        }
-        else if (_request is null)
-        {
-            <StatePanel Title="Post unavailable"
-                        Description="@(_loadError ?? "This post does not exist, or you do not have permission to see it.")"
-                        Icon="@Icons.Material.Outlined.ErrorOutline"
-                        IconColor="Color.Error"
-                        Role="alert" />
-        }
-        else
-        {
-            <SocialPublishingNotice />
+    @if (_loading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading the post" />
+    }
+    else if (_request is null)
+    {
+        <StatePanel Title="Post unavailable"
+                    Description="@(_loadError ?? "This post does not exist, or you do not have permission to see it.")"
+                    Icon="@Icons.Material.Outlined.ErrorOutline"
+                    IconColor="Color.Error"
+                    Role="alert" />
+    }
+    else
+    {
+        <SocialPublishingNotice />
 
-            <section>
-                <SectionHeader Title="What was asked for" />
-                <p class="review-brief__text">@_request.Brief</p>
-                <MudText Typo="Typo.caption" Color="Color.Secondary">@_request.RequestedByName · @Format(_request.CreatedAtUtc)</MudText>
-            </section>
+        <section>
+            <SectionHeader Title="What was asked for" />
+            <p class="review-brief__text">@_request.Brief</p>
+            <MudText Typo="Typo.caption" Color="Color.Secondary">@_request.RequestedByName · @Format(_request.CreatedAtUtc)</MudText>
+        </section>
 
-            <div class="review-posts">
-                @foreach (SocialPostResponse post in _request.Posts)
-                {
-                    <article class="review-post" @key="post.Id">
-                        <div class="review-post__header">
-                            <MudIcon Icon="@SocialPostDisplay.IconFor(post.Channel)" aria-hidden="true" />
-                            <h2>@post.Channel</h2>
-                            <span role="status">
-                                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@SocialPostDisplay.ColorFor(post.Status)">
-                                    @SocialPostDisplay.LabelFor(post.Status)
-                                </MudChip>
-                            </span>
-                        </div>
+        <div class="review-posts">
+            @foreach (SocialPostResponse post in _request.Posts)
+            {
+                <article class="review-post" @key="post.Id">
+                    <div class="review-post__header">
+                        <MudIcon Icon="@SocialPostDisplay.IconFor(post.Channel)" aria-hidden="true" />
+                        <h2>@post.Channel</h2>
+                        <span role="status">
+                            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@SocialPostDisplay.ColorFor(post.Status)">
+                                @SocialPostDisplay.LabelFor(post.Status)
+                            </MudChip>
+                        </span>
+                    </div>
 
-                        @if (_imageSource is not null)
+                    @if (_imageSource is not null)
+                    {
+                        <img src="@_imageSource" alt="@_request.ImageAltText" />
+                    }
+
+                    @if (post.Status == SocialPostStatus.Drafting)
+                    {
+                        <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@($"Writing the {post.Channel} draft")" />
+                        <MudText Typo="Typo.body2">This can take a minute or two. You can leave the page and come back.</MudText>
+                    }
+
+                    @if (post.DraftError is not null)
+                    {
+                        <MudAlert Severity="@(post.Status == SocialPostStatus.Drafting ? Severity.Warning : Severity.Error)" Dense="true">
+                            @post.DraftError @(post.Status == SocialPostStatus.Drafting ? "Trying again." : string.Empty)
+                        </MudAlert>
+                    }
+
+                    <MudTextField T="string" Value="@TextOf(post)" ValueChanged="@(text => Edit(post, text))" Immediate="true"
+                                  Label="@($"{post.Channel} text")" Variant="Variant.Outlined" Lines="4" Sizing="InputSizing.Auto"
+                                  Counter="post.MaxLength" MaxLength="post.MaxLength" ReadOnly="@(!_canWrite || _isBusy)" />
+
+                    @if (post is { Status: SocialPostStatus.Approved, ApprovedAtUtc: not null })
+                    {
+                        <MudText Typo="Typo.body2">
+                            Approved by @post.ApprovedByName, @Format(post.ApprovedAtUtc.Value). Changing the text removes the approval.
+                        </MudText>
+                    }
+
+                    @if (_errors.TryGetValue(post.Id, out string? error))
+                    {
+                        <MudAlert Severity="Severity.Error" Dense="true" role="alert">@error</MudAlert>
+                    }
+
+                    <div class="review-post__actions">
+                        @if (_edits.TryGetValue(post.Id, out PostEdit? edit))
                         {
-                            <img src="@_imageSource" alt="@_request.ImageAltText" />
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isBusy"
+                                       OnClick="@(() => RunAsync(post, () => SocialApiClient.EditPostAsync(post.Id, edit.Text, edit.Version), edit))">
+                                Save changes
+                            </MudButton>
+                            <MudButton Variant="Variant.Text" Disabled="_isBusy" OnClick="@(() => Discard(post))">Discard changes</MudButton>
                         }
-
-                        @if (post.Status == SocialPostStatus.Drafting)
+                        else
                         {
-                            <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@($"Writing the {post.Channel} draft")" />
-                            <MudText Typo="Typo.body2">This can take a minute or two. You can leave the page and come back.</MudText>
-                        }
-
-                        @if (post.DraftError is not null)
-                        {
-                            <MudAlert Severity="@(post.Status == SocialPostStatus.Drafting ? Severity.Warning : Severity.Error)" Dense="true">
-                                @post.DraftError @(post.Status == SocialPostStatus.Drafting ? "Trying again." : string.Empty)
-                            </MudAlert>
-                        }
-
-                        <MudTextField T="string" Value="@TextOf(post)" ValueChanged="@(text => Edit(post, text))" Immediate="true"
-                                      Label="@($"{post.Channel} text")" Variant="Variant.Outlined" Lines="4" Sizing="InputSizing.Auto"
-                                      Counter="post.MaxLength" MaxLength="post.MaxLength" ReadOnly="@(!_canWrite || _isBusy)" />
-
-                        @if (post is { Status: SocialPostStatus.Approved, ApprovedAtUtc: not null })
-                        {
-                            <MudText Typo="Typo.body2">
-                                Approved by @post.ApprovedByName, @Format(post.ApprovedAtUtc.Value). Changing the text removes the approval.
-                            </MudText>
-                        }
-
-                        @if (_errors.TryGetValue(post.Id, out string? error))
-                        {
-                            <MudAlert Severity="Severity.Error" Dense="true" role="alert">@error</MudAlert>
-                        }
-
-                        <div class="review-post__actions">
-                            @if (_edits.TryGetValue(post.Id, out PostEdit? edit))
+                            @if (_canApprove && post.Status == SocialPostStatus.Drafted)
                             {
                                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isBusy"
-                                           OnClick="@(() => RunAsync(post, () => SocialApiClient.EditPostAsync(post.Id, edit.Text, edit.Version), edit))">
-                                    Save changes
+                                           OnClick="@(() => RunAsync(post, () => SocialApiClient.ApprovePostAsync(post.Id, post.Version)))">
+                                    Approve
                                 </MudButton>
-                                <MudButton Variant="Variant.Text" Disabled="_isBusy" OnClick="@(() => Discard(post))">Discard changes</MudButton>
                             }
-                            else
+                            @if (post.Content.Length > 0)
                             {
-                                @if (_canApprove && post.Status == SocialPostStatus.Drafted)
-                                {
-                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isBusy"
-                                               OnClick="@(() => RunAsync(post, () => SocialApiClient.ApprovePostAsync(post.Id, post.Version)))">
-                                        Approve
-                                    </MudButton>
-                                }
-                                @if (post.Content.Length > 0)
-                                {
-                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy"
-                                               OnClick="@(() => CopyAsync(post))">
-                                        @(_copiedPostId == post.Id ? "Copied" : "Copy text")
-                                    </MudButton>
-                                }
-                                @if (_canWrite && post.Status != SocialPostStatus.Drafting)
-                                {
-                                    <MudButton Variant="Variant.Text" Disabled="_isBusy"
-                                               OnClick="@(() => RunAsync(post, () => SocialApiClient.RegenerateDraftAsync(post.Id, post.Version)))">
-                                        New draft
-                                    </MudButton>
-                                }
-                                @if (_canApprove && post.Status != SocialPostStatus.Rejected)
-                                {
-                                    <MudButton Variant="Variant.Text" Color="Color.Error" Disabled="_isBusy"
-                                               OnClick="@(() => RunAsync(post, () => SocialApiClient.RejectPostAsync(post.Id)))">
-                                        Reject
-                                    </MudButton>
-                                }
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ContentCopy"
+                                           OnClick="@(() => CopyAsync(post))">
+                                    @(_copiedPostId == post.Id ? "Copied" : "Copy text")
+                                </MudButton>
                             }
-                        </div>
-                    </article>
-                }
-            </div>
-        }
-    </MudContainer>
+                            @if (_canWrite && post.Status != SocialPostStatus.Drafting)
+                            {
+                                <MudButton Variant="Variant.Text" Disabled="_isBusy"
+                                           OnClick="@(() => RunAsync(post, () => SocialApiClient.RegenerateDraftAsync(post.Id, post.Version)))">
+                                    New draft
+                                </MudButton>
+                            }
+                            @if (_canApprove && post.Status != SocialPostStatus.Rejected)
+                            {
+                                <MudButton Variant="Variant.Text" Color="Color.Error" Disabled="_isBusy"
+                                           OnClick="@(() => RunAsync(post, () => SocialApiClient.RejectPostAsync(post.Id)))">
+                                    Reject
+                                </MudButton>
+                            }
+                        }
+                    </div>
+                </article>
+            }
+        </div>
+    }
 </div>
 
 @code {

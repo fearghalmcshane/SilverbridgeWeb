@@ -1,4 +1,4 @@
-.primary-nav {
+::deep .primary-nav {
     padding: 1rem 0.75rem;
 }
 

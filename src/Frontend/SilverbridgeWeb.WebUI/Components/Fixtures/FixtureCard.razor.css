@@ -1,0 +1,102 @@
+.fixture-card {
+    min-width: 0;
+    padding: 1.25rem;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: .85rem;
+    background: var(--mud-palette-surface);
+}
+
+.fixture-card__meta,
+.fixture-card__details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem 1rem;
+    color: var(--mud-palette-text-secondary);
+    font-size: .82rem;
+}
+
+.fixture-card__meta {
+    justify-content: space-between;
+}
+
+.fixture-card__status {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.fixture-card__time {
+    color: var(--mud-palette-text-primary);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.fixture-card__match {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: .75rem;
+    margin-block: 1rem;
+}
+
+.fixture-card__team {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .5rem;
+    min-width: 0;
+    text-align: center;
+}
+
+.fixture-card__crest {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    overflow: hidden;
+    border-radius: 50%;
+    background: var(--mud-palette-background-gray);
+    font-weight: 700;
+}
+
+.fixture-card__crest img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.fixture-card__team-name {
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.fixture-card__score {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    font-size: 1.35rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.fixture-card__score strong {
+    font-weight: 800;
+}
+
+.fixture-card__full-time {
+    color: var(--mud-palette-text-secondary);
+    font-size: .82rem;
+}
+
+.fixture-card__versus {
+    color: var(--mud-palette-text-secondary);
+    font-size: 1.1rem;
+}
+
+.fixture-card__venue {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+}
