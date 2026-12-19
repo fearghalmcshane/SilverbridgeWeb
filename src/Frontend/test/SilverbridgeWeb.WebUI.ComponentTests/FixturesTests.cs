@@ -24,6 +24,16 @@ public sealed class FixturesTests : IAsyncDisposable
          "startDate":"2030-05-01T18:30:00Z","isResult":false,"isPostponed":true}
         """;
 
+    private const string AbandonedFixture = """
+        {"id":"3","homeTeam":{"name":"Silverbridge Harps"},"awayTeam":{"name":"Mullaghbawn"},
+         "startDate":"2030-05-08T18:30:00Z","isResult":false,"isAbandoned":true}
+        """;
+
+    private const string StartedFixture = """
+        {"id":"4","homeTeam":{"name":"Silverbridge Harps"},"awayTeam":{"name":"Crossmaglen"},
+         "startDate":"2020-05-01T18:30:00Z","isResult":false}
+        """;
+
     private const string OldResult = """
         {"id":"2","homeTeam":{"name":"Silverbridge Harps","goals":1,"points":5},"awayTeam":{"name":"Dromintee","goals":0,"points":12},
          "startDate":"2020-09-01T18:30:00Z","isResult":true}
@@ -81,14 +91,30 @@ public sealed class FixturesTests : IAsyncDisposable
     [Fact]
     public void SummaryShowsTheNextPlayableFixtureAndLatestResult()
     {
-        _api.Respond = query => query["isResult"] == "false" ? [PostponedFixture, NextYearFixture] : [OldResult];
+        _api.Respond = query => query["isResult"] == "false" ? [StartedFixture, PostponedFixture, AbandonedFixture, NextYearFixture] : [OldResult];
 
         IRenderedComponent<MatchSummary> cut = _context.Render<MatchSummary>();
 
         IReadOnlyList<AngleSharp.Dom.IElement> cards = cut.FindAll(".fixture-card");
         cards.Should().HaveCount(2);
-        cards[0].TextContent.Should().Contain("Cullyhanna").And.NotContain("Killeavy");
+        cards[0].TextContent.Should().Contain("Cullyhanna");
         cards[1].TextContent.Should().Contain("1-05").And.Contain("0-12");
+    }
+
+    [Fact]
+    public void SummaryLooksPastAPageOfGamesThatAreOff()
+    {
+        _api.TotalPages = 2;
+        _api.Respond = query => (query["isResult"], query["page"]) switch
+        {
+            ("false", "0") => [PostponedFixture],
+            ("false", "1") => [NextYearFixture],
+            _ => []
+        };
+
+        IRenderedComponent<MatchSummary> cut = _context.Render<MatchSummary>();
+
+        cut.FindAll(".fixture-card").Should().ContainSingle().Which.TextContent.Should().Contain("Cullyhanna");
     }
 
     [Fact]
@@ -112,6 +138,8 @@ public sealed class FixturesTests : IAsyncDisposable
 
         public HttpStatusCode StatusCode { get; set; } = HttpStatusCode.OK;
 
+        public int TotalPages { get; set; } = 1;
+
         public int RequestCount { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -119,7 +147,7 @@ public sealed class FixturesTests : IAsyncDisposable
             RequestCount++;
             string[] fixtures = Respond(HttpUtility.ParseQueryString(request.RequestUri!.Query));
             string body = $$$"""
-                {"data":[{{{string.Join(',', fixtures)}}}],"links":{},"page":{"page":0,"size":50,"totalPages":1,"totalElements":{{{fixtures.Length}}}}}
+                {"data":[{{{string.Join(',', fixtures)}}}],"links":{},"page":{"page":0,"size":50,"totalPages":{{{TotalPages}}},"totalElements":{{{fixtures.Length}}}}}
                 """;
             return Task.FromResult(new HttpResponseMessage(StatusCode)
             {

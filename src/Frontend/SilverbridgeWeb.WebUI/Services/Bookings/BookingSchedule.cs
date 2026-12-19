@@ -11,7 +11,8 @@ internal static class BookingSchedule
 {
     /// <summary>
     /// Expands the form into slots. Repeats follow the API's rules: the selected weekdays from the start date to
-    /// <paramref name="repeatUntil"/>, at the same club-local time. Returns nothing while the form is incomplete.
+    /// <paramref name="repeatUntil"/>, at the same club-local time. Returns nothing while the form is
+    /// incomplete, or when any date falls in the hour skipped as the clocks go forward: the API refuses the whole series.
     /// </summary>
     public static IReadOnlyList<BookingSlot> GetSlots(
         DateTime? start,
@@ -36,11 +37,18 @@ internal static class BookingSchedule
 
         for (DateTime date = startsAt.Date; repeatUntil is not null && date <= lastDate; date = date.AddDays(1))
         {
-            DateTime occurrence = date.Add(startsAt.TimeOfDay);
-            if (repeatDays.Contains(date.DayOfWeek) && ToSlot(occurrence, occurrence.Add(duration)) is { } slot)
+            if (!repeatDays.Contains(date.DayOfWeek))
             {
-                slots.Add(slot);
+                continue;
             }
+
+            DateTime occurrence = date.Add(startsAt.TimeOfDay);
+            if (ToSlot(occurrence, occurrence.Add(duration)) is not { } slot)
+            {
+                return [];
+            }
+
+            slots.Add(slot);
         }
 
         return slots;

@@ -128,7 +128,11 @@
 
         @if (_saveFailed)
         {
-            <MudAlert Severity="Severity.Error" Class="mb-3">Not every change was saved. The ticks show the roles they have now.</MudAlert>
+            <MudAlert Severity="Severity.Error" Class="mb-3">
+                @(_rolesConfirmed
+                    ? "Not every change was saved. The ticks show the roles they have now."
+                    : "Not every change was saved, and we couldn't confirm their current roles. Close this and check the list before trying again.")
+            </MudAlert>
         }
 
         <div class="role-options">
@@ -187,6 +191,7 @@
     private bool _showRoles;
     private bool _saving;
     private bool _saveFailed;
+    private bool _rolesConfirmed;
     private UserSummaryResponse? _editing;
     private HashSet<string> _selectedRoles = [];
 
@@ -317,9 +322,12 @@
         }
         catch (Exception)
         {
+            // Someone else may have changed these roles, or a change may have saved without us hearing back.
+            UserSummaryResponse? current = await FindCurrentAsync(_editing);
+            _rolesConfirmed = current is not null;
+            _editing = current ?? _editing with { Roles = [.. savedRoles] };
+            _selectedRoles = [.. _editing.Roles];
             _saveFailed = true;
-            _editing = _editing with { Roles = [.. savedRoles] };
-            _selectedRoles = savedRoles;
         }
         finally
         {
@@ -327,6 +335,19 @@
         }
 
         await LoadUsersAsync();
+    }
+
+    private async Task<UserSummaryResponse?> FindCurrentAsync(UserSummaryResponse user)
+    {
+        try
+        {
+            PagedUsersResponse? matches = await UsersApiClient.GetUsersAsync(user.Email, page: 1, pageSize: 100);
+            return matches?.Items.FirstOrDefault(match => match.Id == user.Id);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private sealed record RoleOption(string Name, string Description);

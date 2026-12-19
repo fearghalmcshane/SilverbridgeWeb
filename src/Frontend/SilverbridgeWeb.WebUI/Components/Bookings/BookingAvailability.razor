@@ -7,7 +7,7 @@
 <div class="booking-availability @StateClass" aria-live="polite">
     @if (Slots.Count == 0)
     {
-        <p>Choose an end after the start to check the facility is free.</p>
+        <p>Enter a start and a later end to check the facility is free. Times skipped when the clocks go forward can't be booked.</p>
     }
     else if (_loadFailed)
     {
@@ -86,6 +86,9 @@
     {
         if (Slots.Count == 0)
         {
+            // Forget any request still running, so that restoring the same dates loads them again.
+            _loadedRange = null;
+            _isLoading = false;
             return;
         }
 
@@ -102,7 +105,7 @@
             List<BookingItemResponse>? bookings = await LoadAsync(from, to);
 
             // The form moved on, or was cleared, while this was loading.
-            if (_loadedRange != range || Slots.Count == 0)
+            if (_loadedRange != range)
             {
                 return;
             }

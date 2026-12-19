@@ -150,14 +150,34 @@ internal sealed class FoireannApiClient(HttpClient httpClient) : IApiClient
 
     public async Task<FoireannFixtureDto?> GetNextFixtureAsync(CancellationToken cancellationToken = default)
     {
-        FoireannPagedResponse<FoireannFixtureDto>? response = await GetFixturesAsync(
-            isResult: false,
-            startDateFrom: ClubTime.ToUtcIso(ClubTime.Today),
-            size: FallbackSize,
-            sort: SoonestFirst,
-            cancellationToken: cancellationToken);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        // The API caches by query, so ask from midnight and skip today's started games here.
+        string startOfToday = ClubTime.ToUtcIso(ClubTime.Today);
+        FoireannPagedResponse<FoireannFixtureDto>? response;
+        int page = 0;
 
-        return response?.Data.FirstOrDefault(fixture => fixture.IsPostponed != true);
+        do
+        {
+            response = await GetFixturesAsync(
+                isResult: false,
+                startDateFrom: startOfToday,
+                page: page,
+                size: FallbackSize,
+                sort: SoonestFirst,
+                cancellationToken: cancellationToken);
+
+            FoireannFixtureDto? next = response?.Data.FirstOrDefault(fixture =>
+                fixture.StartDate > now && fixture.IsPostponed != true && fixture.IsAbandoned != true);
+            if (next is not null)
+            {
+                return next;
+            }
+
+            page++;
+        }
+        while (response is { Data.Count: > 0 } && page < response.Page.TotalPages);
+
+        return null;
     }
 
     public async Task<FoireannFixtureDto?> GetLatestResultAsync(CancellationToken cancellationToken = default)

@@ -76,6 +76,39 @@ public sealed class UserManagementTests : IAsyncDisposable
     }
 
     [Fact]
+    public void FailedSaveShowsRolesChangedBySomeoneElse()
+    {
+        IRenderedComponent<MudDialogProvider> dialogs = _context.Render<MudDialogProvider>();
+        IRenderedComponent<UserManagement> cut = _context.Render<UserManagement>();
+        cut.Find("[aria-label=\"Change roles for Niamh O'Neill\"]").Click();
+
+        _api.NiamhRoles = ["Booking Administrator", "Member"];
+        _api.FailChanges = true;
+        Role(dialogs, "Treasurer").Change(false);
+        Save(dialogs).Click();
+
+        dialogs.WaitForAssertion(() => dialogs.Markup.Should().Contain("The ticks show the roles they have now"));
+        Role(dialogs, "Treasurer").HasAttribute("checked").Should().BeFalse();
+        Role(dialogs, "Booking Administrator").HasAttribute("checked").Should().BeTrue();
+    }
+
+    [Fact]
+    public void FailedSaveSaysWhenTheRolesCannotBeConfirmed()
+    {
+        IRenderedComponent<MudDialogProvider> dialogs = _context.Render<MudDialogProvider>();
+        IRenderedComponent<UserManagement> cut = _context.Render<UserManagement>();
+        cut.Find("[aria-label=\"Change roles for Niamh O'Neill\"]").Click();
+
+        _api.FailChanges = true;
+        _api.FailUsers = true;
+        Role(dialogs, "Treasurer").Change(false);
+        Save(dialogs).Click();
+
+        dialogs.WaitForAssertion(() => dialogs.Markup.Should().Contain("confirm their current roles"));
+        dialogs.Markup.Should().NotContain("The ticks show");
+    }
+
+    [Fact]
     public void AdministratorsCannotRemoveTheirOwnAdministratorRole()
     {
         IRenderedComponent<MudDialogProvider> dialogs = _context.Render<MudDialogProvider>();
@@ -104,6 +137,10 @@ public sealed class UserManagementTests : IAsyncDisposable
     {
         public bool FailChanges { get; set; }
 
+        public bool FailUsers { get; set; }
+
+        public string[] NiamhRoles { get; set; } = ["Member", "Treasurer"];
+
         public string? LastSearch { get; private set; }
 
         public List<string> Changes { get; } = [];
@@ -123,10 +160,15 @@ public sealed class UserManagementTests : IAsyncDisposable
                 return Json(new { userId = Admin, roles = AdminRoles });
             }
 
+            if (FailUsers)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError));
+            }
+
             LastSearch = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query)["search"];
             object[] users =
             [
-                new { id = Niamh, email = "niamh@example.test", firstName = "Niamh", lastName = "O'Neill", roles = new[] { "Member", "Treasurer" } },
+                new { id = Niamh, email = "niamh@example.test", firstName = "Niamh", lastName = "O'Neill", roles = NiamhRoles },
                 new { id = Admin, email = "pat@example.test", firstName = "Pat", lastName = "Casey", roles = AdminRoles }
             ];
             object[] items = LastSearch is null ? users : users[..1];

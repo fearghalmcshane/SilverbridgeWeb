@@ -195,6 +195,28 @@ public sealed class FacilityBookingsTests : IAsyncDisposable
         BookingSchedule.GetSlots(null, skippedHour).Should().BeEmpty();
         BookingSchedule.GetSlots(skippedHour, skippedHour).Should().BeEmpty();
         BookingSchedule.GetSlots(skippedHour, skippedHour.AddHours(2)).Should().BeEmpty();
+
+        // The API refuses a whole series when one of its dates can't exist.
+        DateTime weekBefore = skippedHour.AddDays(-7);
+        BookingSchedule.GetSlots(weekBefore, weekBefore.AddHours(2), [DayOfWeek.Sunday], weekBefore.Date.AddDays(14)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AvailabilityLoadsAgainWhenTimesAreClearedWhileLoading()
+    {
+        DateTime start = new(2027, 7, 6, 18, 0, 0, DateTimeKind.Unspecified);
+        IReadOnlyList<BookingSlot> slots = BookingSchedule.GetSlots(start, start.AddHours(1));
+        var pending = new TaskCompletionSource();
+        _api.BeforeBookings = pending.Task;
+        IRenderedComponent<BookingAvailability> cut = RenderAvailability(start);
+        cut.Markup.Should().Contain("Checking availability");
+
+        cut.Render(parameters => parameters.Add(component => component.Slots, []));
+        pending.SetResult();
+        _api.BeforeBookings = Task.CompletedTask;
+        cut.Render(parameters => parameters.Add(component => component.Slots, slots));
+
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Hall is free"));
     }
 
     public async ValueTask DisposeAsync()
@@ -234,6 +256,8 @@ public sealed class FacilityBookingsTests : IAsyncDisposable
 
         public IReadOnlyList<BookingItemResponse> Bookings { get; set; } = [];
 
+        public Task BeforeBookings { get; set; } = Task.CompletedTask;
+
         public bool FailBookings { get; set; }
 
         public bool FailPermissions { get; set; }
@@ -255,6 +279,11 @@ public sealed class FacilityBookingsTests : IAsyncDisposable
             {
                 PostedFacility = await request.Content!.ReadAsStringAsync(cancellationToken);
                 return Json(Guid.NewGuid());
+            }
+
+            if (path == "/bookings")
+            {
+                await BeforeBookings;
             }
 
             return path switch
