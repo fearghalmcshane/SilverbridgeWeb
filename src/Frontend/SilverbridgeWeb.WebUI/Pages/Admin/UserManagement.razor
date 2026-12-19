@@ -1,22 +1,33 @@
 @page "/admin/users"
 @attribute [Authorize]
 @inject UsersApiClient UsersApiClient
+@inject ISnackbar Snackbar
 
 @using SilverbridgeWeb.WebUI.Services.ApiClients
 @using SilverbridgeWeb.WebUI.Services.Authorization
 
 <PageTitle>User Management - Silverbridge Harps GAC</PageTitle>
 
-<div class="page-container page-container--form user-management-page">
+<div class="page-container user-management-page">
     <PageHeader Title="User Management"
                 Eyebrow="Administration"
-                Description="Assign and remove club access roles using a member's unique user ID." />
+                Description="Find someone by name or email, then choose what they can do on the website." />
 
-    @if (_loading)
+    @if (_checkingAccess)
     {
         <StatePanel Title="Loading user management"
                     Description="Checking your administrator access."
                     Icon="@Icons.Material.Outlined.ManageAccounts" />
+    }
+    else if (_accessCheckFailed)
+    {
+        <StatePanel Title="Something went wrong"
+                    Description="We couldn't check your access. Try again in a moment."
+                    Icon="@Icons.Material.Outlined.ErrorOutline" IconColor="Color.Error" Role="alert">
+            <Actions>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadPageAsync">Try again</MudButton>
+            </Actions>
+        </StatePanel>
     }
     else if (!_isAdmin)
     {
@@ -28,149 +39,295 @@
     }
     else
     {
-        <MudCard Outlined="true" Elevation="0" Class="role-card">
-            <MudCardContent>
-                <SectionHeader Title="Role Assignment"
-                               Description="Select a role and apply it to the specified user." />
-                @if (_actionMessage is not null)
+        <div class="user-search">
+            <MudTextField T="string"
+                          Value="_search"
+                          ValueChanged="SearchChangedAsync"
+                          Label="Find a user"
+                          Placeholder="Name or email"
+                          Variant="Variant.Outlined"
+                          DebounceInterval="300"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Search"
+                          Clearable="true" />
+        </div>
+
+        <div class="user-progress">
+            @if (_loading)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading users" />
+            }
+        </div>
+
+        @if (_loadFailed)
+        {
+            <StatePanel Title="Couldn't load users"
+                        Description="The list of users isn't available right now."
+                        Icon="@Icons.Material.Outlined.ErrorOutline" IconColor="Color.Error" Role="alert">
+                <Actions>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="LoadUsersAsync">Try again</MudButton>
+                </Actions>
+            </StatePanel>
+        }
+        else if (_users is { Items.Count: 0 })
+        {
+            <StatePanel Title="No users found"
+                        Description="Check the spelling, or try part of their name or email. People appear here once they have signed up on the website."
+                        Icon="@Icons.Material.Outlined.SearchOff" />
+        }
+        else if (_users is not null)
+        {
+            <p class="user-count" role="status">@(_users.TotalCount == 1 ? "1 user" : $"{_users.TotalCount} users")</p>
+
+            <ul class="user-list">
+                @foreach (UserSummaryResponse user in _users.Items)
                 {
-                    <MudAlert Severity="@_actionSeverity" Class="mb-4" ShowCloseIcon="true" CloseIconClicked="@(() => _actionMessage = null)">@_actionMessage</MudAlert>
+                    <li @key="user.Id" class="user-row">
+                        <div class="user-row__person">
+                            <span class="user-row__name">@user.DisplayName@(user.Id == _currentUserId ? " (you)" : string.Empty)</span>
+                            @if (user.DisplayName != user.Email)
+                            {
+                                <span class="user-row__email">@user.Email</span>
+                            }
+                        </div>
+                        <div class="user-row__roles">
+                            @foreach (string role in user.Roles.Where(r => r != AppRoles.Member))
+                            {
+                                <span class="user-role">@role</span>
+                            }
+                            @if (user.Roles.All(r => r == AppRoles.Member))
+                            {
+                                <span class="user-row__member">Member</span>
+                            }
+                        </div>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                   aria-label="@($"Change roles for {user.DisplayName}")"
+                                   OnClick="@(() => OpenRoles(user))">
+                            Change roles
+                        </MudButton>
+                    </li>
                 }
-                <MudTextField @bind-Value="_userIdInput"
-                              Label="User ID"
-                              Placeholder="e.g. 00000000-0000-0000-0000-000000000000"
-                              HelperText="The GUID of the user to manage"
-                              Class="mb-3" />
-                <MudSelect @bind-Value="_selectedRole" Label="Role" Class="mb-2">
-                    <MudSelectItem Value="@(AppRoles.Administrator)">Administrator</MudSelectItem>
-                    <MudSelectItem Value="@(AppRoles.BookingAdministrator)">Booking Administrator</MudSelectItem>
-                    <MudSelectItem Value="@(AppRoles.CommunicationsOfficer)">Communications Officer</MudSelectItem>
-                    <MudSelectItem Value="@(AppRoles.Treasurer)">Treasurer</MudSelectItem>
-                    <MudSelectItem Value="@(AppRoles.Member)">Member</MudSelectItem>
-                </MudSelect>
-            </MudCardContent>
-            <MudCardActions Class="role-actions">
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           OnClick="AssignRoleAsync"
-                           Disabled="@_actionLoading">
-                    Assign Role
-                </MudButton>
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Error"
-                OnClick="@(() => _showRemoveConfirmation = true)"
-                           Disabled="@_actionLoading"
-                StartIcon="@Icons.Material.Filled.PersonRemove">
-                    Remove Role
-                </MudButton>
-            </MudCardActions>
-        </MudCard>
+            </ul>
+
+            @if (PageCount > 1)
+            {
+                <div class="user-pages">
+                    <MudPagination Count="PageCount" Selected="_page" SelectedChanged="PageChangedAsync" Color="Color.Primary" aria-label="Pages of users" />
+                </div>
+            }
+        }
     }
 </div>
 
-<MudDialog @bind-Visible="_showRemoveConfirmation">
+<MudDialog @bind-Visible="_showRoles" Options="DialogOptions">
     <TitleContent>
-        <MudText Typo="Typo.h6">Remove user role?</MudText>
+        <MudText Typo="Typo.h6">Roles for @_editing?.DisplayName</MudText>
     </TitleContent>
     <DialogContent>
-        <MudText>
-            Remove the <strong>@_selectedRole</strong> role from this user? Their access may change immediately.
-        </MudText>
+        <p class="role-intro"><strong>@_editing?.Email</strong><br />Everyone with an account is a Member. These roles add to that.</p>
+
+        @if (_saveFailed)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">Not every change was saved. The ticks show the roles they have now.</MudAlert>
+        }
+
+        <div class="role-options">
+            @foreach (RoleOption role in RoleOptions)
+            {
+                bool isOwnAdministratorRole = _editing?.Id == _currentUserId && role.Name == AppRoles.Administrator;
+
+                <label class="role-option">
+                    <input type="checkbox"
+                           checked="@_selectedRoles.Contains(role.Name)"
+                           disabled="@(_saving || isOwnAdministratorRole)"
+                           @onchange="@(e => ToggleRole(role.Name, e.Value is true))" />
+                    <span>
+                        <strong>@role.Name</strong>
+                        <span class="role-option__description">
+                            @(isOwnAdministratorRole ? "You can't remove this from yourself. Ask another administrator." : role.Description)
+                        </span>
+                    </span>
+                </label>
+            }
+        </div>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="@(() => _showRemoveConfirmation = false)">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ConfirmRemoveRoleAsync">
-            Remove Role
+        <MudButton OnClick="@(() => _showRoles = false)" Disabled="_saving">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveRolesAsync" Disabled="@(_saving || !HasRoleChanges)">
+            @(_saving ? "Saving..." : "Save changes")
         </MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
-    private bool _loading = true;
+    private const int PageSize = 25;
+
+    private static readonly DialogOptions DialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
+
+    private static readonly RoleOption[] RoleOptions =
+    [
+        new(AppRoles.Administrator, "Can do everything, including changing other people's roles."),
+        new(AppRoles.BookingAdministrator, "Views, approves, changes and cancels facility bookings, and adds facilities."),
+        new(AppRoles.CommunicationsOfficer, "Writes and publishes news, and prepares and approves social media posts."),
+        new(AppRoles.Treasurer, "Views payments and gives refunds.")
+    ];
+
+    private bool _checkingAccess = true;
+    private bool _accessCheckFailed;
     private bool _isAdmin;
-    private bool _actionLoading;
-    private bool _showRemoveConfirmation;
-    private string? _actionMessage;
-    private Severity _actionSeverity = Severity.Info;
-    private string _userIdInput = string.Empty;
-    private string _selectedRole = AppRoles.Administrator;
+    private Guid _currentUserId;
 
-    protected override async Task OnInitializedAsync()
+    private bool _loading;
+    private bool _loadFailed;
+    private int _loadVersion;
+    private string? _search;
+    private int _page = 1;
+    private PagedUsersResponse? _users;
+
+    private bool _showRoles;
+    private bool _saving;
+    private bool _saveFailed;
+    private UserSummaryResponse? _editing;
+    private HashSet<string> _selectedRoles = [];
+
+    private int PageCount => _users is null ? 0 : (int)Math.Ceiling(_users.TotalCount / (double)PageSize);
+
+    private bool HasRoleChanges => _editing is not null && !_selectedRoles.SetEquals(_editing.Roles);
+
+    protected override Task OnInitializedAsync() => LoadPageAsync();
+
+    private async Task LoadPageAsync()
     {
+        _checkingAccess = true;
+        _accessCheckFailed = false;
+
         try
         {
-            UserRolesResponse? rolesResponse = await UsersApiClient.GetRolesAsync();
-            _isAdmin = rolesResponse?.Roles.Contains(AppRoles.Administrator) ?? false;
+            UserRolesResponse? roles = await UsersApiClient.GetRolesAsync();
+            _isAdmin = roles?.Roles.Contains(AppRoles.Administrator) ?? false;
+            _currentUserId = roles?.UserId ?? Guid.Empty;
         }
         catch (Exception)
         {
-            _isAdmin = false;
+            _accessCheckFailed = true;
         }
         finally
         {
-            _loading = false;
+            _checkingAccess = false;
+        }
+
+        if (_isAdmin && !_accessCheckFailed)
+        {
+            await LoadUsersAsync();
         }
     }
 
-    private async Task AssignRoleAsync()
+    private async Task LoadUsersAsync()
     {
-        if (!Guid.TryParse(_userIdInput, out Guid userId))
+        int version = ++_loadVersion;
+        _loading = true;
+        _loadFailed = false;
+
+        try
         {
-            _actionMessage = "Please enter a valid user ID.";
-            _actionSeverity = Severity.Warning;
+            PagedUsersResponse? users = await UsersApiClient.GetUsersAsync(_search, _page, PageSize);
+
+            // A slower, earlier search must not replace the results of a later one.
+            if (version == _loadVersion)
+            {
+                _users = users;
+            }
+        }
+        catch (Exception)
+        {
+            if (version == _loadVersion)
+            {
+                _loadFailed = true;
+            }
+        }
+        finally
+        {
+            if (version == _loadVersion)
+            {
+                _loading = false;
+            }
+        }
+    }
+
+    private Task SearchChangedAsync(string? search)
+    {
+        _search = search;
+        _page = 1;
+        return LoadUsersAsync();
+    }
+
+    private Task PageChangedAsync(int page)
+    {
+        _page = page;
+        return LoadUsersAsync();
+    }
+
+    private void OpenRoles(UserSummaryResponse user)
+    {
+        _editing = user;
+        _selectedRoles = [.. user.Roles];
+        _saveFailed = false;
+        _showRoles = true;
+    }
+
+    private void ToggleRole(string role, bool selected)
+    {
+        if (selected)
+        {
+            _selectedRoles.Add(role);
+        }
+        else
+        {
+            _selectedRoles.Remove(role);
+        }
+    }
+
+    private async Task SaveRolesAsync()
+    {
+        if (_editing is null)
+        {
             return;
         }
 
-        _actionLoading = true;
-        _actionMessage = null;
+        _saving = true;
+        _saveFailed = false;
+        HashSet<string> savedRoles = [.. _editing.Roles];
+
         try
         {
-            await UsersApiClient.AssignRoleAsync(userId, _selectedRole);
-            _actionMessage = $"Successfully assigned '{_selectedRole}' role to user.";
-            _actionSeverity = Severity.Success;
+            foreach (string role in _selectedRoles.Except(_editing.Roles).ToList())
+            {
+                await UsersApiClient.AssignRoleAsync(_editing.Id, role);
+                savedRoles.Add(role);
+            }
+
+            foreach (string role in _editing.Roles.Except(_selectedRoles).ToList())
+            {
+                await UsersApiClient.RemoveRoleAsync(_editing.Id, role);
+                savedRoles.Remove(role);
+            }
+
+            _showRoles = false;
+            Snackbar.Add($"Roles updated for {_editing.DisplayName}.", Severity.Success);
         }
         catch (Exception)
         {
-            _actionMessage = "Failed to assign role. The user may not exist or already has this role.";
-            _actionSeverity = Severity.Error;
+            _saveFailed = true;
+            _editing = _editing with { Roles = [.. savedRoles] };
+            _selectedRoles = savedRoles;
         }
         finally
         {
-            _actionLoading = false;
-        }
-    }
-
-    private async Task RemoveRoleAsync()
-    {
-        if (!Guid.TryParse(_userIdInput, out Guid userId))
-        {
-            _actionMessage = "Please enter a valid user ID.";
-            _actionSeverity = Severity.Warning;
-            return;
+            _saving = false;
         }
 
-        _actionLoading = true;
-        _actionMessage = null;
-        try
-        {
-            await UsersApiClient.RemoveRoleAsync(userId, _selectedRole);
-            _actionMessage = $"Successfully removed '{_selectedRole}' role from user.";
-            _actionSeverity = Severity.Success;
-        }
-        catch (Exception)
-        {
-            _actionMessage = "Failed to remove role. The user may not exist or does not have this role.";
-            _actionSeverity = Severity.Error;
-        }
-        finally
-        {
-            _actionLoading = false;
-        }
+        await LoadUsersAsync();
     }
 
-    private async Task ConfirmRemoveRoleAsync()
-    {
-        _showRemoveConfirmation = false;
-        await RemoveRoleAsync();
-    }
+    private sealed record RoleOption(string Name, string Description);
 }

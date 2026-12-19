@@ -36,6 +36,7 @@ Role-to-permission seed data is in [`PermissionConfiguration.cs`](../../src/Back
 
 | Method | Route | Auth | Dispatches | Tag |
 |---|---|---|---|---|
+| GET | `users?search=&page=&pageSize=` | `users:roles:update` (every member holds `users:read`) | `GetUsersQuery` → a page of users with their roles | `Users` |
 | GET | `users/profile` | `users:read` | `GetUserQuery(currentUser)` | `Users` |
 | PUT | `users/profile` | `users:update` | `UpdateUserCommand(currentUser, …)` → 204 | `Users` |
 | GET | `users/roles` | `users:read` | `GetUserRolesQuery(currentUser)` | `Users` |
@@ -53,6 +54,7 @@ Sources: [`Presentation/Users`](../../src/Backend/Modules/Users/SilverbridgeWeb.
   - `UpdateUserCommand`, `AssignRoleCommand`, `RemoveRoleCommand`.
 - **Queries** (Dapper SQL on `users.*`):
   - `GetUserQuery`.
+  - `GetUsersQuery`: searches name and email, and returns one page (1–100 users) with each user's roles.
   - `GetUserRolesQuery`: returns NotFound if the user has no roles.
   - `GetUserPermissionsQuery(IdentityId)`: returns the user id, display name and the distinct permission codes. It is used by the claims transformation.
 
@@ -106,15 +108,18 @@ Clerk. See [docs/integrations/clerk.md](../integrations/clerk.md).
 
 ## WebUI usage
 
-[`UsersApiClient`](../../src/Frontend/SilverbridgeWeb.WebUI/Services/ApiClients/UsersApiClient.cs) calls `GET users/profile`, `GET users/roles`, `GET users/permissions`, `POST users/{id}/roles` and `DELETE users/{id}/roles/{role}`.
+[`UsersApiClient`](../../src/Frontend/SilverbridgeWeb.WebUI/Services/ApiClients/UsersApiClient.cs) calls `GET users`, `GET users/profile`, `GET users/roles`, `GET users/permissions`, `POST users/{id}/roles` and `DELETE users/{id}/roles/{role}`.
+
+`/admin/users` (`Pages/Admin/UserManagement.razor`) lists users, searches them by name or email, and changes their roles. `Member` is not offered there, because an account with no role cannot use the API. Administrators cannot remove their own `Administrator` role on the page; the API does not enforce this.
 
 ## Tests
 
 | Project | Run |
 |---|---|
 | [`SilverbridgeWeb.Modules.Users.ArchitectureTests`](../../src/Backend/Modules/Users/test/SilverbridgeWeb.Modules.Users.ArchitectureTests) | `dotnet test --project src/Backend/Modules/Users/test/SilverbridgeWeb.Modules.Users.ArchitectureTests` |
+| [`SilverbridgeWeb.Modules.Users.IntegrationTests`](../../src/Backend/Modules/Users/test/SilverbridgeWeb.Modules.Users.IntegrationTests) (Docker) | `dotnet test --project src/Backend/Modules/Users/test/SilverbridgeWeb.Modules.Users.IntegrationTests` |
 
-The global [`test/SilverbridgeWeb.ArchitectureTests`](../../test/SilverbridgeWeb.ArchitectureTests) also checks that Users is isolated from other modules. There are no unit or integration tests.
+The global [`test/SilverbridgeWeb.ArchitectureTests`](../../test/SilverbridgeWeb.ArchitectureTests) also checks that Users is isolated from other modules. There are no unit tests.
 
 ## Gotchas
 

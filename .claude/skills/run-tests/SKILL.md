@@ -17,7 +17,7 @@ use xUnit v3; FluentAssertions where present; no mocking library.
 | Project references, a new module, cross-module code, `*.IntegrationEvents` | `test/SilverbridgeWeb.ArchitectureTests` (module isolation) |
 | Any code in module `<M>` | `src/Backend/Modules/<M>/test/SilverbridgeWeb.Modules.<M>.ArchitectureTests` (exists for Attendance, Events, Matches, News, Payments, Ticketing, Users) |
 | Domain logic, handlers, validators in Matches / News / Payments | `.../<M>/test/SilverbridgeWeb.Modules.<M>.UnitTests` |
-| EF mappings, migrations, repositories, outbox/inbox, webhooks in Matches / News / Payments | `.../<M>/test/SilverbridgeWeb.Modules.<M>.IntegrationTests` (**Docker required**) |
+| EF mappings, migrations, repositories, outbox/inbox, webhooks in Matches / News / Payments / Social / Users | `.../<M>/test/SilverbridgeWeb.Modules.<M>.IntegrationTests` (**Docker required**) |
 | `src/Backend/Common/**` | `test/SilverbridgeWeb.ArchitectureTests` + every module's tests (run the CI command below) |
 | WebUI components, pages, services, webhook relays, `ClubTime`, `Money` | `src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests` (bUnit) |
 | `wwwroot/js/theme*.js`, harness, layout CSS | `src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests` (Playwright) |
@@ -47,7 +47,7 @@ whole solution with a filter, add `--ignore-exit-code 8`. If a single-project ru
 
 ### Integration tests (Testcontainers)
 
-Matches, News and Payments IntegrationTests start `postgres:16-alpine` containers. Check Docker first:
+Matches, News, Payments, Social and Users IntegrationTests start `postgres:16-alpine` containers. Check Docker first:
 
 ```bash
 docker info

@@ -2,27 +2,130 @@
     padding-block: 2rem 3rem;
 }
 
-::deep .role-card {
+.user-search {
+    margin-top: 1.5rem;
+    max-width: 32rem;
+}
+
+/* Keeps its height so the list doesn't jump while searching. */
+.user-progress {
+    height: .25rem;
+    margin-block: .75rem;
+}
+
+.user-count {
+    color: var(--mud-palette-text-secondary);
+    margin: 0 0 .5rem;
+}
+
+.user-list {
+    background: var(--mud-palette-surface);
+    border: 1px solid var(--mud-palette-divider);
     border-radius: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
 }
 
-::deep .role-actions {
+.user-row {
+    align-items: center;
+    display: grid;
+    gap: .5rem 1.5rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    padding: .875rem 1.25rem;
+}
+
+.user-row + .user-row {
+    border-top: 1px solid var(--mud-palette-divider);
+}
+
+.user-row__person {
+    display: grid;
+}
+
+.user-row__name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.user-row__email,
+.user-row__member {
+    color: var(--mud-palette-text-secondary);
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+
+.user-row__roles {
     display: flex;
-    gap: 0.75rem;
-    padding: 0 1.5rem 1.5rem;
+    flex-wrap: wrap;
+    gap: .375rem;
 }
 
-@media (max-width: 600px) {
+.user-role {
+    border: 1px solid var(--mud-palette-primary);
+    border-radius: 1rem;
+    font-size: .8125rem;
+    font-weight: 600;
+    padding: .125rem .625rem;
+}
+
+.user-pages {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.25rem;
+}
+
+/* These sit in the dialog, outside the page's own elements. */
+.role-intro {
+    margin: 0 0 1rem;
+    overflow-wrap: anywhere;
+}
+
+.role-options {
+    display: grid;
+    gap: .5rem;
+}
+
+.role-option {
+    align-items: flex-start;
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: .75rem;
+    cursor: pointer;
+    display: flex;
+    gap: .75rem;
+    padding: .75rem 1rem;
+}
+
+.role-option:has(input:checked) {
+    border-color: var(--mud-palette-primary);
+}
+
+.role-option:has(input:disabled) {
+    cursor: default;
+}
+
+.role-option input {
+    accent-color: var(--mud-palette-primary);
+    flex: none;
+    height: 1.25rem;
+    margin: .125rem 0 0;
+    width: 1.25rem;
+}
+
+.role-option__description {
+    color: var(--mud-palette-text-secondary);
+    display: block;
+    font-size: .875rem;
+}
+
+@media (max-width: 700px) {
     .user-management-page {
         padding-block: 1.25rem 2rem;
     }
 
-    ::deep .role-actions {
-        align-items: stretch;
-        flex-direction: column;
-    }
-
-    ::deep .role-actions .mud-button-root {
-        width: 100%;
+    .user-row {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: start;
+        padding-inline: 1rem;
     }
 }

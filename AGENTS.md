@@ -18,7 +18,7 @@ dotnet test --project <project> --filter-class "*SomeTestClass"  # one class (--
 ```
 
 - `global.json` puts `dotnet test` in **Microsoft Testing Platform** mode: use `--project` and the xUnit MTP filters (`--filter-class`, `--filter-method`, `--filter-not-namespace`). The VSTest-style `--filter` expression also works but cannot be combined with them, so prefer the simple filters. Exit code 8 = the project ran zero tests.
-- Integration tests (Matches, News, Payments, Social) use Testcontainers PostgreSQL — **Docker must be running**.
+- Integration tests (Matches, News, Payments, Social, Users) use Testcontainers PostgreSQL — **Docker must be running**.
 - Browser tests (Playwright) need Chromium once per build output: `pwsh src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests/bin/Debug/net11.0/playwright.ps1 install chromium`.
 - Aspire CLI: `aspire start`, `aspire describe`, `aspire logs <resource>`, `aspire otel logs`. The Aspire MCP server is registered in `.mcp.json`; see the `aspire` skill.
 - Full testing guide: [docs/testing.md](docs/testing.md).
