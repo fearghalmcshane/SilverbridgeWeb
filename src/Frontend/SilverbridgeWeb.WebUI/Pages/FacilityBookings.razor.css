@@ -7,15 +7,113 @@
     border-bottom: 1px solid var(--mud-palette-divider);
 }
 
-::deep .booking-card {
-    border-radius: 1.25rem;
+.booking-toolbar {
+    display: grid;
+    gap: 1rem;
     margin-block-end: 1.5rem;
-    padding: clamp(1rem, 2vw, 1.5rem);
-    background: color-mix(in srgb, var(--mud-palette-surface) 94%, var(--mud-palette-primary));
 }
 
-::deep .view-select {
-    min-width: 10rem;
+.booking-toolbar__row,
+.booking-toolbar__group,
+.booking-toolbar__dates,
+.booking-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+}
+
+.booking-toolbar__group {
+    flex-wrap: nowrap;
+    gap: .25rem;
+}
+
+.booking-toolbar__heading {
+    margin: 0;
+    margin-inline-end: auto;
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.booking-toolbar__dates ::deep .mud-picker {
+    width: 10.5rem;
+}
+
+.booking-views {
+    display: flex;
+    overflow: hidden;
+    border: 1px solid var(--mud-palette-primary);
+    border-radius: .65rem;
+}
+
+.booking-views button,
+.booking-filters button {
+    min-height: 2.5rem;
+    padding: 0 1rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.booking-views button[aria-pressed="true"] {
+    background: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+}
+
+.booking-views button:focus-visible {
+    outline: 3px solid var(--silverbridge-yellow);
+    outline-offset: -3px;
+}
+
+.booking-filters {
+    gap: .5rem;
+}
+
+.booking-filters button {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 2rem;
+}
+
+.booking-filters button[aria-pressed="true"] {
+    border-color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mud-palette-primary) 14%, transparent);
+    box-shadow: inset 0 0 0 1px var(--mud-palette-primary);
+}
+
+.booking-filters__dot {
+    width: .75rem;
+    height: .75rem;
+    border-radius: 50%;
+    background: var(--facility-colour);
+}
+
+/* These sit in dialogs, outside the page's own elements. */
+.facility-colour {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+}
+
+.facility-colour__preview {
+    background: var(--facility-colour);
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: .5rem;
+    flex: none;
+    height: 2.5rem;
+    width: 2.5rem;
+}
+
+.booking-times {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .calendar-grid {
@@ -43,37 +141,6 @@
     display: none;
 }
 
-::deep .facility-filter {
-    color: #ffffff;
-    border: 2px solid transparent;
-    cursor: pointer;
-}
-
-::deep .facility-colour-input {
-    flex: 1;
-}
-
-::deep .facility-colour-preview {
-    background-color: var(--facility-colour);
-    border: 1px solid var(--mud-palette-divider);
-    border-radius: 0.5rem;
-    height: 2.5rem;
-    width: 2.5rem;
-}
-
-.calendar-month .calendar-day {
-    min-height: clamp(120px, 14vw, 180px);
-}
-
-::deep .booking-chip {
-    box-sizing: border-box;
-    color: #ffffff;
-    justify-content: flex-start;
-    margin: 0;
-    max-width: 100%;
-    width: 100%;
-}
-
 ::deep .calendar-bookings {
     flex: 1;
     min-width: 0;
@@ -83,16 +150,6 @@
 ::deep .calendar-add-booking {
     align-self: center;
     margin-top: auto;
-}
-
-::deep .booking-chip .mud-chip-content {
-    display: block;
-    flex: 1;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    width: 100%;
 }
 
 @media (max-width: 700px) {
@@ -185,12 +242,21 @@
         font-size: var(--mud-typography-caption-size);
     }
 
-    ::deep .booking-controls .mud-stack-row {
-        align-items: stretch !important;
+    .agenda-booking__details .agenda-booking__pending {
+        justify-self: start;
+        margin-top: .2rem;
+        padding: .05rem .4rem;
+        border: 1px dashed currentcolor;
+        border-radius: 1rem;
+        font-weight: 600;
     }
 
-    ::deep .booking-controls .mud-input-control,
-    ::deep .view-select {
-        width: 100%;
+    .agenda-booking ::deep .mud-icon-root {
+        vertical-align: -.2em;
+    }
+
+    .booking-toolbar__heading {
+        flex: 1 0 100%;
+        order: -1;
     }
 }

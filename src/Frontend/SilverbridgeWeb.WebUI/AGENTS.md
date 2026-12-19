@@ -10,7 +10,7 @@ Blazor **Interactive Server** with **MudBlazor** and a custom theme (blue `#263C
 |---|---|
 | `Pages/` | Routable pages (`@page`). Admin pages under `Pages/Admin/` |
 | `Components/Shared/` | `PageHeader`, `SectionHeader`, `StatePanel` and other shared building blocks |
-| `Components/News`, `Components/Fixtures`, `Components/ScoreConnect` | Feature components |
+| `Components/News`, `Components/Fixtures`, `Components/Bookings`, `Components/ScoreConnect` | Feature components |
 | `Layout/` | Main layout and navigation (links in `SiteNavigation.cs`) |
 | `Theme/`, `Services/Theme/` | MudBlazor palettes/tokens, light/dark preference (system default + persisted override) |
 | `Services/ApiClients/` | Typed `HttpClient`s for the API (one per backend module) |

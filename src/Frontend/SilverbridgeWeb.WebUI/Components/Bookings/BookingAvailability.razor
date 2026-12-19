@@ -1,0 +1,149 @@
+@using System.Text.Json
+@using SilverbridgeWeb.WebUI.Services
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Bookings
+@inject BookingsApiClient BookingsClient
+
+<div class="booking-availability @StateClass" aria-live="polite">
+    @if (Slots.Count == 0)
+    {
+        <p>Choose an end after the start to check the facility is free.</p>
+    }
+    else if (_loadFailed)
+    {
+        <p>Availability could not be checked here. It will be checked when you save.</p>
+    }
+    else if (_isLoading)
+    {
+        <p>Checking availability…</p>
+    }
+    else
+    {
+        @if (_clashes.Count > 0)
+        {
+            <p><strong>@FacilityName is already booked. Choose another time or facility.</strong></p>
+            <ul>
+                @foreach (BookingItemResponse booking in _clashes.Take(ListedClashes))
+                {
+                    <li>@Describe(booking)</li>
+                }
+            </ul>
+            @if (_clashes.Count > ListedClashes)
+            {
+                <p>and @(_clashes.Count - ListedClashes) more</p>
+            }
+        }
+        else
+        {
+            <p><strong>@FacilityName is free @(Slots.Count == 1 ? "at this time" : $"on all {Slots.Count} dates").</strong></p>
+        }
+
+        @if (_otherBookings.Count > 0)
+        {
+            <p>Other bookings on @ClubTime.ToLocal(Slots[0].StartsAtUtc).ToString("ddd d MMM"):</p>
+            <ul>
+                @foreach (BookingItemResponse booking in _otherBookings)
+                {
+                    <li>@Describe(booking)</li>
+                }
+            </ul>
+        }
+    }
+</div>
+
+@code {
+    private const int ListedClashes = 3;
+
+    private List<BookingItemResponse> _bookings = [];
+    private (DateTime From, DateTime To)? _loadedRange;
+    private bool _isLoading;
+    private bool _loadFailed;
+    private List<BookingItemResponse> _clashes = [];
+    private List<BookingItemResponse> _otherBookings = [];
+
+    private string? StateClass => (Slots.Count > 0 && !_isLoading && !_loadFailed, _clashes.Count > 0) switch
+    {
+        (false, _) => null,
+        (true, true) => "booking-availability--clash",
+        _ => "booking-availability--free"
+    };
+
+    [Parameter, EditorRequired]
+    public Guid FacilityId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string FacilityName { get; set; } = string.Empty;
+
+    /// <summary>The times the form asks for, soonest first. Empty while the form is incomplete.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<BookingSlot> Slots { get; set; } = [];
+
+    /// <summary>The booking being edited, which can't clash with itself.</summary>
+    [Parameter]
+    public Guid? ExcludeBookingId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Slots.Count == 0)
+        {
+            return;
+        }
+
+        // Whole days, so changing only the time or facility needs no new request.
+        DateTime from = ClubTime.ToUtc(ClubTime.ToLocal(Slots[0].StartsAtUtc).Date);
+        DateTime to = ClubTime.ToUtc(ClubTime.ToLocal(Slots[^1].EndsAtUtc).Date.AddDays(1));
+        (DateTime From, DateTime To) range = (from, to);
+
+        if (_loadedRange != range)
+        {
+            _loadedRange = range;
+            _isLoading = true;
+            _loadFailed = false;
+            List<BookingItemResponse>? bookings = await LoadAsync(from, to);
+
+            // The form moved on, or was cleared, while this was loading.
+            if (_loadedRange != range || Slots.Count == 0)
+            {
+                return;
+            }
+
+            _isLoading = false;
+            _loadFailed = bookings is null;
+            _bookings = bookings ?? [];
+        }
+
+        FindClashes();
+    }
+
+    private async Task<List<BookingItemResponse>?> LoadAsync(DateTime from, DateTime to)
+    {
+        try
+        {
+            return [.. await BookingsClient.GetBookingsAsync(from, to) ?? []];
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    private void FindClashes()
+    {
+        var facilityBookings = _bookings
+            .Where(booking => booking.FacilityId == FacilityId && booking.Id != ExcludeBookingId)
+            .OrderBy(booking => booking.StartsAtUtc)
+            .ToList();
+        DateTime firstDay = ClubTime.ToLocal(Slots[0].StartsAtUtc).Date;
+
+        _clashes = [.. facilityBookings.Where(booking => Slots.Any(slot => BookingSchedule.Overlaps(booking, slot)))];
+        _otherBookings = [.. facilityBookings.Except(_clashes).Where(booking => BookingSchedule.IsOnDay(booking, firstDay))];
+    }
+
+    private static string Describe(BookingItemResponse booking)
+    {
+        DateTime startsAt = ClubTime.ToLocal(booking.StartsAtUtc);
+        string title = booking.IsPublic ? booking.Title : "Private booking";
+        string pending = booking.Status == BookingStatus.Pending ? " (pending)" : string.Empty;
+        return $"{startsAt:ddd d MMM}, {BookingSchedule.GetTimeLabel(booking, startsAt.Date)}: {title}{pending}";
+    }
+}

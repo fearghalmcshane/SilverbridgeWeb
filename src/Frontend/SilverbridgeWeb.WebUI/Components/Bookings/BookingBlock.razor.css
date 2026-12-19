@@ -1,0 +1,54 @@
+.booking-block {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    min-width: 0;
+    padding: .4rem .55rem;
+    border: 0;
+    border-inline-start: .25rem solid var(--facility-colour);
+    border-radius: .5rem;
+    background: color-mix(in srgb, var(--facility-colour) 16%, var(--mud-palette-surface));
+    color: inherit;
+    font: inherit;
+    font-size: .85rem;
+    line-height: 1.3;
+    text-align: start;
+    cursor: pointer;
+}
+
+.booking-block:hover {
+    background: color-mix(in srgb, var(--facility-colour) 30%, var(--mud-palette-surface));
+}
+
+.booking-block:focus-visible {
+    outline: 3px solid var(--mud-palette-primary);
+    outline-offset: -3px;
+}
+
+.booking-block__time {
+    font-weight: 700;
+}
+
+.booking-block__title {
+    overflow-wrap: anywhere;
+}
+
+.booking-block__title ::deep .mud-icon-root {
+    font-size: 1em;
+    vertical-align: -.1em;
+    margin-inline-end: .2em;
+}
+
+.booking-block__facility {
+    color: var(--mud-palette-text-secondary);
+}
+
+.booking-block__pending {
+    justify-self: start;
+    margin-top: .2rem;
+    padding: .05rem .4rem;
+    border: 1px dashed currentcolor;
+    border-radius: 1rem;
+    font-size: .75rem;
+    font-weight: 600;
+}
