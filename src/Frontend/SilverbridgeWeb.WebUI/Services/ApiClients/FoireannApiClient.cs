@@ -5,6 +5,13 @@ namespace SilverbridgeWeb.WebUI.Services.ApiClients;
 
 internal sealed class FoireannApiClient(HttpClient httpClient) : IApiClient
 {
+    private const int PageSize = 50;
+    private const int FallbackSize = 10;
+    private const string SoonestFirst = "startDate,asc";
+    private const string LatestFirst = "startDate,desc";
+
+    private static string EndOfToday => ClubTime.ToUtcIso(ClubTime.Today.AddDays(1).AddSeconds(-1));
+
     public string BaseEndpoint => "/foireann";
 
     public async Task<FoireannPagedResponse<FoireannCompetitionDto>?> GetCompetitionsAsync(
@@ -65,6 +72,106 @@ internal sealed class FoireannApiClient(HttpClient httpClient) : IApiClient
         return await httpClient.GetFromJsonAsync<FoireannPagedResponse<FoireannFixtureDto>>(url, cancellationToken);
     }
 
+    /// <summary>
+    /// Fixtures in the next 31 days or, when there are none (off-season), the next ones scheduled whatever their date.
+    /// </summary>
+    public async Task<FixtureListing> GetUpcomingAsync(
+        string? competitionId,
+        string? activity,
+        int page,
+        CancellationToken cancellationToken = default)
+    {
+        DateTime today = ClubTime.Today;
+        FoireannPagedResponse<FoireannFixtureDto>? window = await GetFixturesAsync(
+            isResult: false,
+            startDateFrom: ClubTime.ToUtcIso(today),
+            startDateTo: ClubTime.ToUtcIso(today.AddDays(31).AddSeconds(-1)),
+            competitionId: competitionId,
+            activity: activity,
+            page: page,
+            size: PageSize,
+            sort: SoonestFirst,
+            cancellationToken: cancellationToken);
+
+        if (page > 0 || window?.Data.Count > 0)
+        {
+            return new FixtureListing(window?.Data ?? [], window?.Page.TotalPages ?? 0, IsFallback: false);
+        }
+
+        FoireannPagedResponse<FoireannFixtureDto>? next = await GetFixturesAsync(
+            isResult: false,
+            startDateFrom: ClubTime.ToUtcIso(today),
+            competitionId: competitionId,
+            activity: activity,
+            size: FallbackSize,
+            sort: SoonestFirst,
+            cancellationToken: cancellationToken);
+
+        return new FixtureListing(next?.Data ?? [], TotalPages: 1, IsFallback: true);
+    }
+
+    /// <summary>
+    /// Results from the last 14 days or, when there are none (off-season), the most recent ones whatever their date.
+    /// </summary>
+    public async Task<FixtureListing> GetRecentResultsAsync(
+        string? competitionId,
+        string? activity,
+        int page,
+        CancellationToken cancellationToken = default)
+    {
+        DateTime today = ClubTime.Today;
+        FoireannPagedResponse<FoireannFixtureDto>? window = await GetFixturesAsync(
+            isResult: true,
+            startDateFrom: ClubTime.ToUtcIso(today.AddDays(-14)),
+            startDateTo: EndOfToday,
+            competitionId: competitionId,
+            activity: activity,
+            page: page,
+            size: PageSize,
+            sort: LatestFirst,
+            cancellationToken: cancellationToken);
+
+        if (page > 0 || window?.Data.Count > 0)
+        {
+            return new FixtureListing(window?.Data ?? [], window?.Page.TotalPages ?? 0, IsFallback: false);
+        }
+
+        FoireannPagedResponse<FoireannFixtureDto>? latest = await GetFixturesAsync(
+            isResult: true,
+            startDateTo: EndOfToday,
+            competitionId: competitionId,
+            activity: activity,
+            size: FallbackSize,
+            sort: LatestFirst,
+            cancellationToken: cancellationToken);
+
+        return new FixtureListing(latest?.Data ?? [], TotalPages: 1, IsFallback: true);
+    }
+
+    public async Task<FoireannFixtureDto?> GetNextFixtureAsync(CancellationToken cancellationToken = default)
+    {
+        FoireannPagedResponse<FoireannFixtureDto>? response = await GetFixturesAsync(
+            isResult: false,
+            startDateFrom: ClubTime.ToUtcIso(ClubTime.Today),
+            size: FallbackSize,
+            sort: SoonestFirst,
+            cancellationToken: cancellationToken);
+
+        return response?.Data.FirstOrDefault(fixture => fixture.IsPostponed != true);
+    }
+
+    public async Task<FoireannFixtureDto?> GetLatestResultAsync(CancellationToken cancellationToken = default)
+    {
+        FoireannPagedResponse<FoireannFixtureDto>? response = await GetFixturesAsync(
+            isResult: true,
+            startDateTo: EndOfToday,
+            size: 1,
+            sort: LatestFirst,
+            cancellationToken: cancellationToken);
+
+        return response is { Data: [FoireannFixtureDto latest, ..] } ? latest : null;
+    }
+
     private static string BuildUrl(string path, (string Key, string? Value)[] parameters)
     {
         List<string> queryParams = [];
@@ -81,6 +188,12 @@ internal sealed class FoireannApiClient(HttpClient httpClient) : IApiClient
     }
 }
 
+/// <param name="Fixtures">The games, in date order.</param>
+/// <param name="TotalPages">Pages available for the same query.</param>
+/// <param name="IsFallback">True when nothing fell inside the usual dates and these are the nearest games outside them.</param>
+internal sealed record FixtureListing(IReadOnlyList<FoireannFixtureDto> Fixtures, long TotalPages, bool IsFallback);
+
+#pragma warning disable CA1515, CA1054, CA1056 // Component parameters must be public, so the types they carry are too.
 // Response DTOs matching the backend API shape
 
 internal sealed record FoireannPagedResponse<T>(
@@ -104,7 +217,7 @@ internal sealed record FoireannPaginationLinks(
 internal sealed record FoireannLinkRef(
     [property: JsonPropertyName("href")] string? Href);
 
-internal sealed record FoireannCompetitionDto(
+public sealed record FoireannCompetitionDto(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string? Name,
     [property: JsonPropertyName("legalName")] string? LegalName,
@@ -118,7 +231,7 @@ internal sealed record FoireannCompetitionDto(
     [property: JsonPropertyName("season")] string? Season,
     [property: JsonPropertyName("status")] string? Status);
 
-internal sealed record FoireannFixtureDto(
+public sealed record FoireannFixtureDto(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("homeTeam")] FoireannTeamDto? HomeTeam,
     [property: JsonPropertyName("homeTeamFallbackName")] string? HomeTeamFallbackName,
@@ -139,7 +252,7 @@ internal sealed record FoireannFixtureDto(
     [property: JsonPropertyName("division")] FoireannDivisionDto? Division,
     [property: JsonPropertyName("competition")] FoireannCompetitionDto? Competition);
 
-internal sealed record FoireannTeamDto(
+public sealed record FoireannTeamDto(
     [property: JsonPropertyName("id")] string? Id,
     [property: JsonPropertyName("name")] string? Name,
     [property: JsonPropertyName("designation")] string? Designation,
@@ -150,17 +263,17 @@ internal sealed record FoireannTeamDto(
     [property: JsonPropertyName("isConceded")] bool? IsConceded,
     [property: JsonPropertyName("logo")] string? Logo);
 
-internal sealed record FoireannPlaceDto(
+public sealed record FoireannPlaceDto(
     [property: JsonPropertyName("id")] string? Id,
     [property: JsonPropertyName("name")] string? Name,
     [property: JsonPropertyName("latitude")] double? Latitude,
     [property: JsonPropertyName("longitude")] double? Longitude);
 
-internal sealed record FoireannOwnerDto(
+public sealed record FoireannOwnerDto(
     [property: JsonPropertyName("id")] string? Id,
     [property: JsonPropertyName("name")] string? Name);
 
-internal sealed record FoireannDivisionDto(
+public sealed record FoireannDivisionDto(
     [property: JsonPropertyName("id")] string? Id,
     [property: JsonPropertyName("name")] string? Name,
     [property: JsonPropertyName("abbreviatedName")] string? AbbreviatedName,

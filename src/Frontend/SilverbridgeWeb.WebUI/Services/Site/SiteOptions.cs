@@ -11,4 +11,9 @@ internal sealed class SiteOptions
     /// True on the dev site that admins use for testing: shows a banner and keeps the whole site out of search engines.
     /// </summary>
     public bool IsTestSite { get; set; }
+
+    /// <summary>
+    /// Club address shown on the contact page. When it's empty, the page only offers the social channels.
+    /// </summary>
+    public string? ContactEmail { get; set; }
 }

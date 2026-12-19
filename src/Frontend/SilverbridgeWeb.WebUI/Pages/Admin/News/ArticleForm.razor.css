@@ -2,12 +2,12 @@
     padding-block: 2rem 3rem;
 }
 
-.article-card {
+::deep .article-card {
     border-radius: 1rem;
     margin-block-end: 1rem;
 }
 
-.article-actions {
+::deep .article-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
@@ -25,7 +25,7 @@
         padding-block: 1.25rem 2rem;
     }
 
-    .article-actions {
+    ::deep .article-actions {
         align-items: stretch;
         flex-direction: column;
     }

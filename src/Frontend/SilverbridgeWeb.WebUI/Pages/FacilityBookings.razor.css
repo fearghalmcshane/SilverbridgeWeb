@@ -7,14 +7,14 @@
     border-bottom: 1px solid var(--mud-palette-divider);
 }
 
-.booking-card {
+::deep .booking-card {
     border-radius: 1.25rem;
     margin-block-end: 1.5rem;
     padding: clamp(1rem, 2vw, 1.5rem);
     background: color-mix(in srgb, var(--mud-palette-surface) 94%, var(--mud-palette-primary));
 }
 
-.view-select {
+::deep .view-select {
     min-width: 10rem;
 }
 
@@ -43,17 +43,17 @@
     display: none;
 }
 
-.facility-filter {
+::deep .facility-filter {
     color: #ffffff;
     border: 2px solid transparent;
     cursor: pointer;
 }
 
-.facility-colour-input {
+::deep .facility-colour-input {
     flex: 1;
 }
 
-.facility-colour-preview {
+::deep .facility-colour-preview {
     background-color: var(--facility-colour);
     border: 1px solid var(--mud-palette-divider);
     border-radius: 0.5rem;
@@ -65,7 +65,7 @@
     min-height: clamp(120px, 14vw, 180px);
 }
 
-.booking-chip {
+::deep .booking-chip {
     box-sizing: border-box;
     color: #ffffff;
     justify-content: flex-start;
@@ -74,13 +74,13 @@
     width: 100%;
 }
 
-.calendar-bookings {
+::deep .calendar-bookings {
     flex: 1;
     min-width: 0;
     gap: 0.5rem;
 }
 
-.calendar-add-booking {
+::deep .calendar-add-booking {
     align-self: center;
     margin-top: auto;
 }
@@ -128,7 +128,7 @@
         padding: 0.875rem 1rem;
     }
 
-    .agenda-day__empty {
+    ::deep .agenda-day__empty {
         border-top: 1px solid var(--mud-palette-divider);
         display: block;
         padding: 0.875rem 1rem;
@@ -190,7 +190,7 @@
     }
 
     ::deep .booking-controls .mud-input-control,
-    .view-select {
+    ::deep .view-select {
         width: 100%;
     }
 }

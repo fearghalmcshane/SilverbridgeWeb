@@ -8,7 +8,7 @@
 
 <PageTitle>Facility Bookings - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="bookings-page">
+<div class="page-container bookings-page">
     <PageHeader Title="Facility Bookings"
                 Eyebrow="Club operations"
                 Description="View availability, manage requests and keep every Silverbridge facility organised.">
@@ -219,7 +219,7 @@
             }
         </section>
     }
-</MudContainer>
+</div>
 
 <MudDialog @bind-Visible="_showAddFacilityDialog" Options="DialogOptions">
     <TitleContent>

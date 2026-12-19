@@ -3,7 +3,7 @@
 
 <PageTitle>@(_document?.Title ?? "Document not found") - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="document-page">
+<div class="page-container document-page">
     @if (_document is null || _rendered is null)
     {
         <PageHeader Title="Document not found" />
@@ -58,7 +58,7 @@
             </article>
         </div>
     }
-</MudContainer>
+</div>
 
 @code {
     private ClubDocument? _document;

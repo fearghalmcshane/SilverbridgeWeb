@@ -1,0 +1,68 @@
+@using Microsoft.AspNetCore.Components.Routing
+@using SilverbridgeWeb.WebUI.Components.ScoreConnect
+@implements IDisposable
+@inject NavigationManager Navigation
+
+<nav class="desktop-nav" aria-label="Main">
+    <NavLink class="desktop-nav__link" href="@SiteNavigation.News.Href" Match="NavLinkMatch.Prefix">@SiteNavigation.News.Title</NavLink>
+    <NavLink class="desktop-nav__link" href="@SiteNavigation.Fixtures.Href" Match="NavLinkMatch.Prefix">@SiteNavigation.Fixtures.Title</NavLink>
+    <LiveScoreNavLink Compact="true" />
+
+    @foreach (NavigationGroup group in SiteNavigation.GetGroups(CanViewBookings, Roles))
+    {
+        <MudMenu Label="@group.Title" Variant="Variant.Text" Color="Color.Inherit" EndIcon="@Icons.Material.Filled.ExpandMore"
+                 Class="@(IsCurrent(group) ? "desktop-nav__group desktop-nav__group--current" : "desktop-nav__group")"
+                 AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft">
+            @foreach (NavigationItem item in group.Items)
+            {
+                @if (item.IsExternal)
+                {
+                    <MudMenuItem Href="@item.Href" Target="_blank" Icon="@item.Icon">
+                        @item.Title<span class="visually-hidden"> (opens in a new tab)</span>
+                    </MudMenuItem>
+                }
+                else
+                {
+                    <MudMenuItem Href="@item.Href" Icon="@item.Icon">@item.Title</MudMenuItem>
+                }
+            }
+        </MudMenu>
+    }
+</nav>
+
+@code {
+    [Parameter]
+    public bool CanViewBookings { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<string> Roles { get; set; } = [];
+
+    protected override void OnInitialized()
+    {
+        Navigation.LocationChanged += HandleLocationChanged;
+    }
+
+    public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            Navigation.LocationChanged -= HandleLocationChanged;
+        }
+    }
+
+    private bool IsCurrent(NavigationGroup group)
+    {
+        string path = new Uri(Navigation.Uri).AbsolutePath;
+        return group.Items.Any(item => !item.IsExternal
+            && (string.Equals(item.Href, path, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith($"{item.Href}/", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs args) => _ = InvokeAsync(StateHasChanged);
+}

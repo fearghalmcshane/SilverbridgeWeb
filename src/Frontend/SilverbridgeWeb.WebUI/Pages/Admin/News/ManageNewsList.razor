@@ -9,7 +9,7 @@
 @inject ISnackbar Snackbar
 <PageTitle>Manage News - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="admin-news-page">
+<div class="page-container admin-news-page">
     <PageHeader Title="Manage News" Eyebrow="Communications"
                 Description="Create, publish and maintain club news and match reports.">
         <Actions>
@@ -120,7 +120,7 @@
                            SelectedChanged="OnPageChanged" />
         }
     }
-</MudContainer>
+</div>
 
 <MudDialog @bind-Visible="_showConfirmationDialog">
     <TitleContent>

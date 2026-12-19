@@ -13,7 +13,7 @@
     outline-offset: 3px;
 }
 
-.account-avatar {
+::deep .account-avatar {
     font-size: 0.85rem;
     font-weight: 800;
     border: 2px solid rgba(255, 255, 255, 0.6);

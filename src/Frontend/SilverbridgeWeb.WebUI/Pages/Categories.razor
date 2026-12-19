@@ -7,7 +7,7 @@
 
 <PageTitle>Categories - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="categories-page">
+<div class="page-container categories-page">
     <PageHeader Eyebrow="Plan your visit"
                 Title="Event categories"
                 Description="Browse the types of events available at Silverbridge Harps." />
@@ -86,7 +86,7 @@
             </StatePanel>
         </NotAuthorized>
     </AuthorizeView>
-</MudContainer>
+</div>
 
 @code {
     private IEnumerable<CategoryResponse>? categories;

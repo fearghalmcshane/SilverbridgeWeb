@@ -1,8 +1,12 @@
 ﻿@inherits LayoutComponentBase
 @implements IDisposable
+@using SilverbridgeWeb.WebUI.Services
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Authorization
 @using SilverbridgeWeb.WebUI.Services.Theme
 @using SilverbridgeWeb.WebUI.Theme
 @inject ThemePreferenceService ThemePreferenceService
+@inject UsersApiClient UsersApiClient
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
@@ -11,90 +15,96 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<MudLayout>
-    <MudAppBar Elevation="0" Class="app-header" role="banner">
-        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleDrawer"
-                       aria-label="Toggle primary navigation" />
-        <a href="/" class="brand-link" aria-label="Silverbridge Harps home">
-            <MudAvatar Size="Size.Medium" Class="club-avatar">
-                <MudImage ObjectFit="ObjectFit.Contain" Src="images/bridge.jpg" Alt="" />
-            </MudAvatar>
-            <span class="brand-wordmark">
-                <strong>Silverbridge Harps</strong>
-                <small>Gaelic Athletic Club</small>
-            </span>
-        </a>
-        <MudSpacer />
-        <LoginDisplay />
-        <MudMenu Icon="@ThemeIcon" IconColor="Color.Inherit" AriaLabel="@ThemeMenuLabel"
-                 AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-            <MudMenuItem OnClick="@(() => SetThemePreferenceAsync(ThemePreference.System))">
-                <MudIcon Icon="@GetPreferenceIcon(ThemePreference.System)" Class="mr-3" />
-                Use system setting
-            </MudMenuItem>
-            <MudMenuItem OnClick="@(() => SetThemePreferenceAsync(ThemePreference.Light))">
-                <MudIcon Icon="@GetPreferenceIcon(ThemePreference.Light)" Class="mr-3" />
-                Light mode
-            </MudMenuItem>
-            <MudMenuItem OnClick="@(() => SetThemePreferenceAsync(ThemePreference.Dark))">
-                <MudIcon Icon="@GetPreferenceIcon(ThemePreference.Dark)" Class="mr-3" />
-                Dark mode
-            </MudMenuItem>
-        </MudMenu>
-    </MudAppBar>
+@* Plain wrapper: MudBlazor components never get this file's CSS scope, so ::deep needs an element of ours to start from. *@
+<div class="app-shell">
+    <MudLayout>
+        <MudAppBar Elevation="0" Class="app-header" role="banner">
+            <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start" OnClick="ToggleDrawer" Class="nav-toggle"
+                           aria-label="Toggle primary navigation" />
+            <a href="/" class="brand-link" aria-label="Silverbridge Harps home">
+                <img src="/images/harp.webp" alt="" class="brand-harp" width="213" height="256" />
+                <span class="brand-wordmark">
+                    <strong>Silverbridge Harps</strong>
+                    <small>Gaelic Athletic Club</small>
+                </span>
+            </a>
+            <DesktopNav CanViewBookings="_canViewBookings" Roles="_roles" />
+            <MudSpacer />
+            <LoginDisplay />
+            <MudMenu Icon="@ThemeIcon" IconColor="Color.Inherit" AriaLabel="@ThemeMenuLabel"
+                     AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                <MudMenuItem OnClick="@(() => SetThemePreferenceAsync(ThemePreference.System))">
+                    <MudIcon Icon="@GetPreferenceIcon(ThemePreference.System)" Class="mr-3" />
+                    Use system setting
+                </MudMenuItem>
+                <MudMenuItem OnClick="@(() => SetThemePreferenceAsync(ThemePreference.Light))">
+                    <MudIcon Icon="@GetPreferenceIcon(ThemePreference.Light)" Class="mr-3" />
+                    Light mode
+                </MudMenuItem>
+                <MudMenuItem OnClick="@(() => SetThemePreferenceAsync(ThemePreference.Dark))">
+                    <MudIcon Icon="@GetPreferenceIcon(ThemePreference.Dark)" Class="mr-3" />
+                    Dark mode
+                </MudMenuItem>
+            </MudMenu>
+        </MudAppBar>
 
-    <MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Responsive" Breakpoint="Breakpoint.Md"
-               ClipMode="DrawerClipMode.Always" Elevation="1" Class="app-drawer" aria-label="Primary navigation">
-        <NavMenu />
-    </MudDrawer>
+        <MudDrawer @bind-Open="_drawerOpen" Variant="DrawerVariant.Temporary" Elevation="1" Class="app-drawer" aria-label="Primary navigation">
+            <NavMenu CanViewBookings="_canViewBookings" Roles="_roles" />
+        </MudDrawer>
 
-    <div class="app-content-column">
-        <MudMainContent id="main-content" tabindex="-1" Class="app-main">
-            @* Inside MudMainContent, whose top padding clears the fixed app bar. Outside it, the bar hides the banner. *@
-            <TestSiteBanner />
-            @Body
-        </MudMainContent>
+        <div class="app-content-column">
+            <MudMainContent id="main-content" tabindex="-1" Class="app-main">
+                @* Inside MudMainContent, whose top padding clears the fixed app bar. Outside it, the bar hides the banner. *@
+                <TestSiteBanner />
+                @Body
+            </MudMainContent>
 
-        <footer class="site-footer">
-            <MudContainer MaxWidth="MaxWidth.ExtraLarge">
-                <div class="footer-content">
-                    <div>
-                        <MudText Typo="Typo.h6">Silverbridge Harps GAC</MudText>
-                        <MudText Typo="Typo.body2" Class="footer-copy">
-                            Community, sport and belonging in the heart of Silverbridge.
-                        </MudText>
-                        <MudText Typo="Typo.caption" Class="footer-copy">
-                            © @DateTime.Now.Year Silverbridge Harps GAC
-                        </MudText>
+            <footer class="site-footer">
+                <div class="page-container footer-container">
+                    <div class="footer-content">
+                        <div>
+                            <MudText Typo="Typo.h6">Silverbridge Harps GAC</MudText>
+                            <MudText Typo="Typo.body2" Class="footer-copy">
+                                Community, sport and belonging in the heart of Silverbridge.
+                            </MudText>
+                            <MudText Typo="Typo.caption" Class="footer-copy">
+                                © @ClubTime.Today.Year Silverbridge Harps GAC
+                            </MudText>
+                        </div>
+                        <nav class="social-links" aria-label="Silverbridge social media">
+                            <MudIconButton Icon="@Icons.Custom.Brands.Facebook" Color="Color.Primary"
+                                           Href="https://www.facebook.com/SilverbridgeGaa" Target="_blank" rel="noopener noreferrer"
+                                           aria-label="Silverbridge Harps on Facebook" />
+                            <MudIconButton Icon="@Icons.Custom.Brands.Instagram" Color="Color.Primary"
+                                           Href="https://www.instagram.com/silverbridgegaa" Target="_blank" rel="noopener noreferrer"
+                                           aria-label="Silverbridge Harps on Instagram" />
+                            <MudIconButton Icon="@Icons.Custom.Brands.X" Color="Color.Primary"
+                                           Href="https://x.com/silverbridgegaa" Target="_blank" rel="noopener noreferrer"
+                                           aria-label="Silverbridge Harps on X" />
+                            <MudIconButton Icon="@Icons.Custom.Brands.YouTube" Color="Color.Primary" Href="@YouTubeUrl"
+                                           Target="_blank" rel="noopener noreferrer" aria-label="Silverbridge Harps on YouTube" />
+                            <MudIconButton Icon="@Icons.Custom.Brands.WhatsApp" Color="Color.Primary"
+                                           Href="https://chat.whatsapp.com/LSLEuKCokSm5UCbqDRNMIt" Target="_blank"
+                                           rel="noopener noreferrer" aria-label="Silverbridge Harps WhatsApp community" />
+                        </nav>
                     </div>
-                    <nav class="social-links" aria-label="Silverbridge social media">
-                        <MudIconButton Icon="@Icons.Custom.Brands.Facebook" Color="Color.Primary"
-                                       Href="https://www.facebook.com/SilverbridgeGaa" Target="_blank" rel="noopener noreferrer"
-                                       aria-label="Silverbridge Harps on Facebook" />
-                        <MudIconButton Icon="@Icons.Custom.Brands.Instagram" Color="Color.Primary"
-                                       Href="https://www.instagram.com/silverbridgegaa" Target="_blank" rel="noopener noreferrer"
-                                       aria-label="Silverbridge Harps on Instagram" />
-                        <MudIconButton Icon="@Icons.Custom.Brands.X" Color="Color.Primary"
-                                       Href="https://x.com/silverbridgegaa" Target="_blank" rel="noopener noreferrer"
-                                       aria-label="Silverbridge Harps on X" />
-                        <MudIconButton Icon="@Icons.Custom.Brands.YouTube" Color="Color.Primary" Href="@YouTubeUrl"
-                                       Target="_blank" rel="noopener noreferrer" aria-label="Silverbridge Harps on YouTube" />
-                        <MudIconButton Icon="@Icons.Custom.Brands.WhatsApp" Color="Color.Primary"
-                                       Href="https://chat.whatsapp.com/LSLEuKCokSm5UCbqDRNMIt" Target="_blank"
-                                       rel="noopener noreferrer" aria-label="Silverbridge Harps WhatsApp community" />
-                    </nav>
                 </div>
-            </MudContainer>
-        </footer>
-    </div>
-</MudLayout>
+            </footer>
+        </div>
+    </MudLayout>
+</div>
 
 @code {
     private readonly MudTheme _theme = SilverbridgeTheme.Create();
-    private bool _drawerOpen = false;
+    private bool _drawerOpen;
+    private bool _canViewBookings;
+    private IReadOnlyList<string> _roles = [];
     private bool _isDarkMode;
     private bool _themeInitialized;
     private ThemePreference _themePreference = ThemePreference.System;
+
+    [CascadingParameter]
+    private Task<AuthenticationState>? AuthenticationState { get; set; }
 
     private static readonly string YouTubeUrl = GetYouTubeUrl();
 
@@ -110,6 +120,42 @@
     protected override void OnInitialized()
     {
         ThemePreferenceService.SystemThemeChanged += HandleSystemThemeChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthenticationState is null || (await AuthenticationState).User.Identity?.IsAuthenticated != true)
+        {
+            return;
+        }
+
+        await Task.WhenAll(LoadPermissionsAsync(), LoadRolesAsync());
+    }
+
+    private async Task LoadPermissionsAsync()
+    {
+        try
+        {
+            UserPermissionsResponse? permissions = await UsersApiClient.GetPermissionsAsync();
+            _canViewBookings = permissions?.Permissions.Contains(AppPermissions.ViewBookings) ?? false;
+        }
+        catch (HttpRequestException)
+        {
+            _canViewBookings = false;
+        }
+    }
+
+    private async Task LoadRolesAsync()
+    {
+        try
+        {
+            UserRolesResponse? response = await UsersApiClient.GetRolesAsync();
+            _roles = [.. response?.Roles ?? []];
+        }
+        catch (HttpRequestException)
+        {
+            _roles = [];
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

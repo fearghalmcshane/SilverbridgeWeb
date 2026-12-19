@@ -10,7 +10,7 @@
 
 <PageTitle>News Categories - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="category-page">
+<div class="page-container category-page">
     <PageHeader Title="News Categories"
                 Eyebrow="Communications"
                 Description="Organise articles into clear, reusable categories.">
@@ -90,7 +90,7 @@
             </MudItem>
         </MudGrid>
     }
-</MudContainer>
+</div>
 
 @code {
     private List<NewsCategoryResponse> _categories = [];

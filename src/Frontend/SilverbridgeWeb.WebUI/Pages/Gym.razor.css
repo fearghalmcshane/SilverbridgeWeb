@@ -13,7 +13,8 @@
 .gym-booking iframe {
     display: block;
     width: 100%;
-    min-height: 42rem;
+    /* Fills a tall screen below the app bar, so more of the timetable shows before it scrolls. */
+    height: clamp(42rem, calc(100dvh - 7rem), 80rem);
     border: 0;
 }
 

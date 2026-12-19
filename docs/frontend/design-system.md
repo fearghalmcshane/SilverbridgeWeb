@@ -15,9 +15,25 @@ Source: [Theme/SilverbridgeTheme.cs](../../src/Frontend/SilverbridgeWeb.WebUI/Th
 
 Layout properties: border radius `12px`, app bar height `68px`, left drawer width `284px`.
 
+Typeface: **Inter** (SIL OFL 1.1), self-hosted from `wwwroot/fonts` and set in both `app.css` and `MudTheme.Typography`.
+
 - Use MudBlazor `Color.Primary` / `Color.Secondary` etc. rather than hard-coded hex values, so both palettes work.
 - Global CSS custom properties in [wwwroot/css/app.css](../../src/Frontend/SilverbridgeWeb.WebUI/wwwroot/css/app.css): `--silverbridge-blue`, `--silverbridge-yellow`, `--silverbridge-ink`, `--silverbridge-content-width` (1440px), `--silverbridge-reading-width` (760px), `--silverbridge-section-space`.
-- Global utility classes in `app.css` include `.page-container`, `.page-section`, `.reading-width`, `.surface-card`, `.brand-accent`, `.media-cover` and `.visually-hidden`.
+- Global utility classes in `app.css` include `.page-container--form`, `.page-container--focused`, `.page-container`, `.page-section`, `.reading-width`, `.surface-card`, `.brand-accent`, `.media-cover` and `.visually-hidden`.
+
+## Page width and navigation
+
+Start every page with a plain element, not `MudContainer`, so all pages share the same content edge and scoped CSS works:
+
+| Root element | Use for |
+|---|---|
+| `<div class="page-container my-page">` | Every page (1440px shell) |
+| `<div class="page-container page-container--form my-page">` | Forms and lists: same left edge, content stops at 60rem |
+| `<div class="page-container page-container--focused my-page">` | Single-task pages such as checkout: centred, 44rem |
+
+Links live in [Layout/SiteNavigation.cs](../../src/Frontend/SilverbridgeWeb.WebUI/Layout/SiteNavigation.cs). From 1280px `DesktopNav` shows them in the app bar; below that `NavMenu` shows them in the drawer. The breakpoint is in both `DesktopNav.razor.css` and `MainLayout.razor.css`. `SiteNavigation` also builds the **Admin** group from the user's roles; add new admin pages there, not to the account menu.
+
+The app bar shows the harp alone (`images/harp.webp`, transparent), because the crest's lettering can't be read that small. Use the full crest (`images/bridge.jpg`) only from about 96px up.
 
 ## Light and dark mode
 
@@ -69,6 +85,10 @@ Loading, empty, error and success states. It renders an outlined `MudPaper` with
 | `Role` | `string` | `"status"` (use `"alert"` for errors) |
 | `AriaLive` | `string` | `"polite"` |
 
+### `NewsCard` and `FixtureCard`
+
+`Components/News/NewsCard` is the only news card (home and news list). It shows the whole picture over a blurred copy of itself, never cropped, and its title link covers the card. `Components/Fixtures/FixtureCard` is the only fixture or result card.
+
 Component tests: `SharedHeaderTests`, `StatePanelTests` in [ComponentTests](../../src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests).
 
 ## Accessibility and layout rules
@@ -82,6 +102,7 @@ Component tests: `SharedHeaderTests`, `StatePanelTests` in [ComponentTests](../.
 ## Where styles go
 
 - **Page- or component-specific styles:** a scoped `<Component>.razor.css` next to the component, bundled into `SilverbridgeWeb.WebUI.styles.css`.
+- **Classes passed to MudBlazor components need `::deep`.** Blazor scopes only the plain elements in a component's own markup, so `.card { }` never matches `<MudCard Class="card">`. Write `::deep .card { }`, inside a plain root element. `ScopedCssTests` fails on rules that can't match.
 - **Global foundations only** (tokens, resets, focus, utilities): [wwwroot/css/app.css](../../src/Frontend/SilverbridgeWeb.WebUI/wwwroot/css/app.css).
 - Load order in [App.razor](../../src/Frontend/SilverbridgeWeb.WebUI/App.razor): MudBlazor CSS → `css/app.css` → scoped styles bundle.
 

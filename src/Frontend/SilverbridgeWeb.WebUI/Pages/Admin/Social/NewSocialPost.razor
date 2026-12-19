@@ -9,71 +9,69 @@
 
 <PageTitle>New social post - Silverbridge Harps GAC</PageTitle>
 
-<div class="new-social-post-page">
-    <MudContainer MaxWidth="MaxWidth.Medium">
-        <PageHeader Eyebrow="Social posts"
-                    Title="New post"
-                    Description="Give the facts in your own words. A draft is written for each channel, and you review it before anything is used." />
+<div class="page-container page-container--form new-social-post-page">
+    <PageHeader Eyebrow="Social posts"
+                Title="New post"
+                Description="Give the facts in your own words. A draft is written for each channel, and you review it before anything is used." />
 
-        @if (_checkingAccess)
-        {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Checking your access" />
-        }
-        else if (!_canWrite)
-        {
-            <StatePanel Title="Access unavailable"
-                        Description="You do not have permission to create social posts."
-                        Icon="@Icons.Material.Outlined.Lock"
-                        IconColor="Color.Error"
-                        Role="alert" />
-        }
-        else
-        {
-            <div class="new-social-post-form">
-                <MudTextField T="string" @bind-Value="_brief" Label="What do you want to say?" Variant="Variant.Outlined"
-                              Lines="6" MaxLength="MaxBriefLength" Counter="MaxBriefLength" Immediate="true"
-                              HelperText="Include the names, scores, dates and times. The draft should only use what you write here." />
+    @if (_checkingAccess)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Checking your access" />
+    }
+    else if (!_canWrite)
+    {
+        <StatePanel Title="Access unavailable"
+                    Description="You do not have permission to create social posts."
+                    Icon="@Icons.Material.Outlined.Lock"
+                    IconColor="Color.Error"
+                    Role="alert" />
+    }
+    else
+    {
+        <div class="new-social-post-form">
+            <MudTextField T="string" @bind-Value="_brief" Label="What do you want to say?" Variant="Variant.Outlined"
+                          Lines="6" MaxLength="MaxBriefLength" Counter="MaxBriefLength" Immediate="true"
+                          HelperText="Include the names, scores, dates and times. The draft should only use what you write here." />
 
-                <fieldset>
-                    <legend>Where will it be posted?</legend>
-                    @foreach (SocialChannel channel in Enum.GetValues<SocialChannel>())
-                    {
-                        <MudCheckBox T="bool" Value="@_channels.Contains(channel)" ValueChanged="@(isOn => SetChannel(channel, isOn))"
-                                     Label="@channel.ToString()" Color="Color.Primary" />
-                    }
-                </fieldset>
-
-                <div>
-                    <label class="new-social-post-form__label" for="social-photo">
-                        Photo @(_channels.Contains(SocialChannel.Instagram) ? "(needed for Instagram)" : "(optional)")
-                    </label>
-                    <InputFile id="social-photo" OnChange="PhotoSelectedAsync" accept="image/jpeg,image/png,image/webp"
-                               aria-describedby="social-photo-help" />
-                    <MudText id="social-photo-help" Typo="Typo.caption" Color="Color.Secondary">
-                        JPG, PNG or WebP. Location details are removed. The photo isn't sent to the AI.
-                    </MudText>
-                    @if (_jpeg is not null)
-                    {
-                        <img class="new-social-post-form__preview" src="@($"data:image/jpeg;base64,{Convert.ToBase64String(_jpeg)}")" alt="The photo you chose" />
-                        <MudTextField T="string" @bind-Value="_altText" Label="Describe the photo" Variant="Variant.Outlined" Immediate="true"
-                                      MaxLength="500" HelperText="For people who can't see it, for example: The under-12s lifting the cup." />
-                    }
-                </div>
-
-                @if (_error is not null)
+            <fieldset>
+                <legend>Where will it be posted?</legend>
+                @foreach (SocialChannel channel in Enum.GetValues<SocialChannel>())
                 {
-                    <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>
+                    <MudCheckBox T="bool" Value="@_channels.Contains(channel)" ValueChanged="@(isOn => SetChannel(channel, isOn))"
+                                 Label="@channel.ToString()" Color="Color.Primary" />
                 }
+            </fieldset>
 
-                <div class="new-social-post-form__actions">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsComplete || _isBusy)" OnClick="CreateAsync">
-                        Write drafts
-                    </MudButton>
-                    <MudButton Href="/admin/social" Variant="Variant.Text">Cancel</MudButton>
-                </div>
+            <div>
+                <label class="new-social-post-form__label" for="social-photo">
+                    Photo @(_channels.Contains(SocialChannel.Instagram) ? "(needed for Instagram)" : "(optional)")
+                </label>
+                <InputFile id="social-photo" OnChange="PhotoSelectedAsync" accept="image/jpeg,image/png,image/webp"
+                           aria-describedby="social-photo-help" />
+                <MudText id="social-photo-help" Typo="Typo.caption" Color="Color.Secondary">
+                    JPG, PNG or WebP. Location details are removed. The photo isn't sent to the AI.
+                </MudText>
+                @if (_jpeg is not null)
+                {
+                    <img class="new-social-post-form__preview" src="@($"data:image/jpeg;base64,{Convert.ToBase64String(_jpeg)}")" alt="The photo you chose" />
+                    <MudTextField T="string" @bind-Value="_altText" Label="Describe the photo" Variant="Variant.Outlined" Immediate="true"
+                                  MaxLength="500" HelperText="For people who can't see it, for example: The under-12s lifting the cup." />
+                }
             </div>
-        }
-    </MudContainer>
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>
+            }
+
+            <div class="new-social-post-form__actions">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!IsComplete || _isBusy)" OnClick="CreateAsync">
+                    Write drafts
+                </MudButton>
+                <MudButton Href="/admin/social" Variant="Variant.Text">Cancel</MudButton>
+            </div>
+        </div>
+    }
 </div>
 
 @code {

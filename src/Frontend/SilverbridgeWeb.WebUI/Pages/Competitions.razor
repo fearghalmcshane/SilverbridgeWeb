@@ -6,7 +6,7 @@
 
 <PageTitle>Competitions - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.ExtraLarge" Class="competitions-page">
+<div class="page-container competitions-page">
     <PageHeader Eyebrow="Club competitions"
                 Title="Competitions"
                 Description="Find competitions by activity, grade or season, then explore their fixtures." />
@@ -107,7 +107,7 @@
                            SelectedChanged="OnPageChanged" />
         }
     }
-</MudContainer>
+</div>
 
 @code {
     private FoireannPagedResponse<FoireannCompetitionDto>? competitions;

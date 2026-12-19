@@ -59,7 +59,7 @@
     gap: .75rem 1.25rem;
     padding: .9rem 1.25rem;
     border-top: 1px solid var(--mud-palette-lines-default);
-    background: var(--mud-palette-background-grey);
+    background: var(--mud-palette-background-gray);
     color: var(--mud-palette-text-secondary);
     font-size: .82rem;
 }

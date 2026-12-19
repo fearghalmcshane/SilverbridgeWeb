@@ -1,0 +1,58 @@
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+
+<article class="@(Wide ? "news-card news-card--wide" : "news-card")">
+    <div class="news-card__media">
+        <div class="news-card__placeholder" aria-hidden="true">
+            <MudIcon Icon="@Icons.Material.Outlined.Newspaper" />
+        </div>
+        @if (!string.IsNullOrWhiteSpace(Article.FeaturedImageUrl))
+        {
+            @* The whole picture is shown, over a blurred copy of itself that fills the rest of the frame. *@
+            <img class="news-card__backdrop" src="@Article.FeaturedImageUrl" alt="" aria-hidden="true" loading="lazy" onerror="this.hidden=true" />
+            <img class="news-card__image" src="@Article.FeaturedImageUrl" alt="" loading="lazy" onerror="this.hidden=true" />
+        }
+    </div>
+    <div class="news-card__body">
+        <div class="news-card__meta">
+            <span>@Article.CategoryName</span>
+            @if (Article.PublishedAtUtc is { } published)
+            {
+                <time datetime="@published.ToString("O")">@ClubTime.ToLocal(published).ToString("dd MMM yyyy")</time>
+            }
+        </div>
+        @if (HeadingLevel == 3)
+        {
+            <h3>@TitleLink</h3>
+        }
+        else
+        {
+            <h2>@TitleLink</h2>
+        }
+        @if (Article.ArticleType == NewsArticleType.MatchReport)
+        {
+            <p class="news-card__score">
+                @Article.HomeTeam @FormatScore(Article.HomeGoals, Article.HomePoints)
+                <span aria-hidden="true">–</span>
+                @FormatScore(Article.AwayGoals, Article.AwayPoints) @Article.AwayTeam
+            </p>
+        }
+        <p class="news-card__summary">@Article.Summary</p>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public NewsArticleSummaryResponse Article { get; set; } = null!;
+
+    /// <summary>2 when the card sits directly under the page title, 3 when it's inside an h2 section.</summary>
+    [Parameter]
+    public int HeadingLevel { get; set; } = 2;
+
+    /// <summary>Puts the picture beside the text on wide screens, for a card that has the row to itself.</summary>
+    [Parameter]
+    public bool Wide { get; set; }
+
+    private RenderFragment TitleLink => @<a href="@($"/news/{Article.Slug}")" class="news-card__link">@Article.Title</a>;
+
+    private static string FormatScore(int? goals, int? points) => $"{goals ?? 0}-{points ?? 0}";
+}

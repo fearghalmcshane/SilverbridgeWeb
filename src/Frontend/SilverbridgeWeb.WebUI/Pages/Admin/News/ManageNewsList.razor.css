@@ -2,7 +2,7 @@
     padding-block: 2rem 3rem;
 }
 
-.admin-table-card {
+::deep .admin-table-card {
     border-radius: 1rem;
     overflow: hidden;
 }

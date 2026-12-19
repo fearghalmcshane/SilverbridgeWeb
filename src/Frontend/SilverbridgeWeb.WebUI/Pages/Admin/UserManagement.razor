@@ -7,7 +7,7 @@
 
 <PageTitle>User Management - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Medium" Class="user-management-page">
+<div class="page-container page-container--form user-management-page">
     <PageHeader Title="User Management"
                 Eyebrow="Administration"
                 Description="Assign and remove club access roles using a member's unique user ID." />
@@ -66,7 +66,7 @@
             </MudCardActions>
         </MudCard>
     }
-</MudContainer>
+</div>
 
 <MudDialog @bind-Visible="_showRemoveConfirmation">
     <TitleContent>

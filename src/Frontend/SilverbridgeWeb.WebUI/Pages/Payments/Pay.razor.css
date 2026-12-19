@@ -2,7 +2,7 @@
     padding-block: 2rem 4rem;
 }
 
-.pay-card {
+::deep .pay-card {
     margin-top: 1.5rem;
     border-radius: 1rem;
 }
@@ -31,10 +31,10 @@
     font-size: 1.125rem;
 }
 
-.pay-card ::deep .pay-actions {
+::deep .pay-card .pay-actions {
     padding: 0 1rem 1rem;
 }
 
-.pay-note {
+::deep .pay-note {
     margin-top: 1rem;
 }

@@ -8,7 +8,7 @@
 
 <PageTitle>Payments - Silverbridge Harps GAC</PageTitle>
 
-<MudContainer MaxWidth="MaxWidth.Large" Class="admin-payments-page">
+<div class="page-container admin-payments-page">
     <PageHeader Eyebrow="Administration"
                 Title="Payments"
                 Description="Every payment taken through the website. Refunds go back to the original card or bank account." />
@@ -138,7 +138,7 @@
             </MudStack>
         }
     }
-</MudContainer>
+</div>
 
 <MudDialog Visible="@(_refundTarget is not null)" VisibleChanged="@(visible => { if (!visible) _refundTarget = null; })">
     <TitleContent>

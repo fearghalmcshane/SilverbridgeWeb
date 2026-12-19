@@ -1,7 +1,4 @@
 @using System.Security.Claims
-@using SilverbridgeWeb.WebUI.Services.ApiClients
-@using SilverbridgeWeb.WebUI.Services.Authorization
-@inject UsersApiClient UsersApiClient
 
 <AuthorizeView>
     <Authorized>
@@ -40,43 +37,6 @@
                     My payments
                 </MudMenuItem>
 
-                @if (_canManageNews || _isAdmin || _canViewPayments)
-                {
-                    <MudDivider />
-                    <MudMenuItem Disabled="true">
-                        <MudText Typo="Typo.overline">Administration</MudText>
-                    </MudMenuItem>
-                    @if (_canManageNews)
-                    {
-                        <MudMenuItem Href="/admin/news">
-                            <MudIcon Icon="@Icons.Material.Filled.Feed" Class="mr-2" />
-                            Manage news
-                        </MudMenuItem>
-                        <MudMenuItem Href="/admin/news/categories">
-                            <MudIcon Icon="@Icons.Material.Filled.Category" Class="mr-2" />
-                            News categories
-                        </MudMenuItem>
-                        <MudMenuItem Href="/admin/social">
-                            <MudIcon Icon="@Icons.Material.Filled.Campaign" Class="mr-2" />
-                            Social posts
-                        </MudMenuItem>
-                    }
-                    @if (_canViewPayments)
-                    {
-                        <MudMenuItem Href="/admin/payments">
-                            <MudIcon Icon="@Icons.Material.Filled.Payments" Class="mr-2" />
-                            Payments
-                        </MudMenuItem>
-                    }
-                    @if (_isAdmin)
-                    {
-                        <MudMenuItem Href="/admin/users">
-                            <MudIcon Icon="@Icons.Material.Filled.AdminPanelSettings" Class="mr-2" />
-                            User management
-                        </MudMenuItem>
-                    }
-                }
-
                 <MudDivider />
                 <MudMenuItem Href="/authentication/logout">
                     <MudIcon Icon="@Icons.Material.Filled.Logout" Class="mr-2" />
@@ -87,11 +47,9 @@
     </Authorized>
     <NotAuthorized>
         <MudButton Href="/authentication/login"
-                   Class="d-none d-sm-flex"
+                   Class="d-none d-sm-flex mr-2"
                    Color="Color.Inherit"
-                   Variant="Variant.Text"
-                   StartIcon="@Icons.Material.Filled.Login"
-                   aria-label="Sign in">
+                   Variant="Variant.Outlined">
             Sign in
         </MudButton>
         <MudIconButton Href="/authentication/login"
@@ -103,9 +61,6 @@
 </AuthorizeView>
 
 @code {
-    private bool _isAdmin;
-    private bool _canManageNews;
-    private bool _canViewPayments;
     private string? _profileImageUrl;
 
     [CascadingParameter]
@@ -126,21 +81,6 @@
         }
 
         _profileImageUrl = user.FindFirst("picture")?.Value;
-
-        try
-        {
-            UserRolesResponse? rolesResponse = await UsersApiClient.GetRolesAsync();
-            IReadOnlyList<string> roles = rolesResponse?.Roles ?? [];
-            _isAdmin = roles.Contains(AppRoles.Administrator, StringComparer.Ordinal);
-            _canManageNews = _isAdmin || roles.Contains(AppRoles.CommunicationsOfficer, StringComparer.Ordinal);
-            _canViewPayments = _isAdmin || roles.Contains(AppRoles.Treasurer, StringComparer.Ordinal);
-        }
-        catch (HttpRequestException)
-        {
-            _isAdmin = false;
-            _canManageNews = false;
-            _canViewPayments = false;
-        }
     }
 
     private static string GetDisplayName(ClaimsPrincipal user) =>

@@ -1,0 +1,16 @@
+.match-summary {
+    display: grid;
+    gap: 1.5rem;
+}
+
+.match-summary h3 {
+    margin: 0 0 .75rem;
+    font-size: 1.25rem;
+    line-height: 1.2;
+}
+
+@media (min-width: 800px) {
+    .match-summary {
+        grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+    }
+}
