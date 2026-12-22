@@ -4,7 +4,7 @@ namespace SilverbridgeWeb.WebUI.Services;
 /// Converts between UTC and club-local time for display.
 /// </summary>
 /// <remarks>
-/// Rendering happens server-side (InteractiveServer), and the Azure container runs in UTC, so
+/// Rendering happens server-side (InteractiveServer), and the deployed container runs in UTC, so
 /// <c>ToLocalTime()</c>/<c>LocalDateTime</c> silently produce UTC in production. The zone must be explicit.
 /// </remarks>
 internal static class ClubTime

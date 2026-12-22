@@ -12,7 +12,7 @@ The official website for Silverbridge Harps GFC — a GAA club in County Armagh.
 | Database      | PostgreSQL (per-module schemas)   |
 | Cache         | Redis                             |
 | Auth          | Clerk (JWT / OpenID Connect)      |
-| Hosting       | Azure Container Apps              |
+| Hosting       | VPSs with Dokploy (Docker Compose) |
 | Orchestration | .NET Aspire                       |
 
 ## Prerequisites
@@ -83,8 +83,8 @@ test types, filters and what CI runs.
 
 ### .NET 11 upgrade verification
 
-The solution targets `net11.0` centrally in `Directory.Build.props`. CI and the production
-workflow use the .NET 11 SDK; `global.json` selects Microsoft Testing Platform but does not
+The solution targets `net11.0` centrally in `Directory.Build.props`. CI and the deploy
+workflows use the .NET 11 SDK; `global.json` selects Microsoft Testing Platform but does not
 pin an SDK version. The Aspire AppHost SDK and hosting packages are versioned separately.
 The current AppHost SDK emits `ASPIRE012` because `Aspire.AppHost.Sdk` is obsolete; review
 its migration guidance before removing it. A single-file AppHost would be a separate change.
@@ -97,7 +97,7 @@ or deployment compatibility.
 
 ## Architecture
 
-The application is a **modular monolith** with a vertical slice architecture inside each module. Aspire deploys it to Azure Container Apps as a private API, a public Blazor WebUI and a one-shot migrator that applies database migrations before the API starts.
+The application is a **modular monolith** with a vertical slice architecture inside each module. It is deployed as a private API, a public Blazor WebUI and a one-shot migrator that applies database migrations before the API starts.
 
 ### Modules
 
@@ -167,17 +167,12 @@ docs/                               # Reference documentation
 
 ## Deployment
 
-The dev site (`dev.silverbridgeharps.club`) runs on a VPS with Dokploy. Every push to `main` deploys a Docker Compose file generated from the AppHost. Production moves there at the cutover and is then released from GitHub Releases. See [docs/deployment.md](docs/deployment.md).
+Both sites run on VPSs managed by Dokploy, from a Docker Compose file generated from the AppHost:
 
-Until then, production is deployed to **Azure Container Apps** using the Aspire CLI:
+- **Dev** (`dev.silverbridgeharps.club`): every push to `main` deploys it.
+- **Production** (`silverbridgeharps.club`): publishing a GitHub Release deploys it, after approval.
 
-```bash
-aspire deploy --apphost ./src/Aspire/SilverbridgeWeb.AppHost/SilverbridgeWeb.AppHost.csproj
-```
-
-The production GitHub Actions workflow deploys on pushes to `main` and can also be started manually. It authenticates to Azure with OIDC and supplies deployment settings and secrets to `aspire deploy`.
-
-The WebUI custom domain (`silverbridgeharps.club`) and its existing Container Apps environment certificate (`silverbridgeharps.club-silverbr-260913213917`) are configured on the WebUI resource in the AppHost. Aspire reapplies this binding on deployment. The certificate must already exist in the target Container Apps environment, and the domain's DNS records and ownership validation must remain configured in Azure.
+See [docs/deployment.md](docs/deployment.md).
 
 ## Key Conventions
 

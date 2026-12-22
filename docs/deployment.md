@@ -7,8 +7,6 @@ Two environments, both generated from the same Aspire AppHost ([decision 0008](d
 | **development** | `dev.silverbridgeharps.club` (test site for admins) | Dev VPS, Dokploy project `silverbridge-dev` | Every push to `main` ([deploy-dev.yml](../.github/workflows/deploy-dev.yml)), or by hand for any branch |
 | **production** | `silverbridgeharps.club` | Production VPS, a Dokploy *remote server* managed from the dev VPS's panel | Publishing a GitHub Release ([release-production.yml](../.github/workflows/release-production.yml)) |
 
-Until the production cutover, production still runs on Azure Container Apps and deploys on every push to `main` ([deploy-production.yml](../.github/workflows/deploy-production.yml), `aspire deploy`). `release-production.yml` does nothing until the repository variable `PRODUCTION_DEPLOY_TARGET` is `dokploy`.
-
 ## Release cycle
 
 ```
@@ -26,10 +24,10 @@ feature branch ─PR (CI + review)─▶ main ─▶ deploy-dev.yml: build image
 ## How a deploy works
 
 1. [build-images.yml](../.github/workflows/build-images.yml) publishes the API, WebUI and Migrator with `dotnet publish -t:PublishContainer` and pushes them to GHCR as `ghcr.io/<owner>/silverbridgeweb-{api,webui,migrator}:sha-<commit>`.
-2. [deploy-dokploy.yml](../.github/workflows/deploy-dokploy.yml) runs `aspire publish` with `DeployTarget=compose`, which turns the AppHost into `docker-compose.yaml`. It writes the `.env` from the GitHub environment's secrets and variables, and fails if the compose file expects a variable it doesn't set.
+2. [deploy-dokploy.yml](../.github/workflows/deploy-dokploy.yml) runs `aspire publish`, which turns the AppHost into `docker-compose.yaml`. It writes the `.env` from the GitHub environment's secrets and variables, and fails if the compose file expects a variable it doesn't set.
 3. [eng/deploy/dokploy-deploy.sh](../eng/deploy/dokploy-deploy.sh) sends both files to the Dokploy Compose service (`compose.update`, raw source), calls `compose.deploy`, waits for the deployment to finish, then checks the site responds.
 
-What the generated compose file contains (see the `publishToCompose` branch in the [AppHost](../src/Aspire/SilverbridgeWeb.AppHost/Program.cs)):
+What the generated compose file contains (see the `isPublishMode` branches in the [AppHost](../src/Aspire/SilverbridgeWeb.AppHost/Program.cs)):
 
 | Service | Notes |
 |---|---|
@@ -73,8 +71,6 @@ Variables:
 | `SOCIAL_AI_MODEL` | Optional. The OpenAI model for social post drafts | Optional |
 | `CONTACT_EMAIL` | Optional. Club email address shown on the contact page. Without it, the page only offers Facebook and WhatsApp | Optional |
 
-Repository variable `PRODUCTION_DEPLOY_TARGET=dokploy` switches on `release-production.yml`.
-
 Deployment branches: `development` must allow `main` (and any branch you deploy by hand). `production` must allow tags `v*` (and `hotfix/*` if you release from hotfix branches).
 
 ## Dokploy setup for an environment
@@ -111,7 +107,7 @@ News images are served straight from blob storage, so each environment needs its
 4. **Security + networking → Access keys**: show and copy the key1 **Connection string**.
 5. Add `;ContainerName=news-media` to the end and save it as the `ASPIRE_NEWSMEDIA_CONNECTION_STRING` secret.
 
-**Production reuses the existing account** that Aspire created in `silverbridgeweb-prod-rg`, because articles store full blob URLs. Skip steps 1–3 for it, and never delete that account or its resource group when removing the old Azure resources.
+**Production uses `storageuu3gxdzllmccs`** in the resource group `silverbridgeweb-prod-rg`. Skip steps 1–3 for it, and **never delete that account or its resource group**: articles store full blob URLs, so every news image would break.
 
 Or with the Azure CLI (after `az login`):
 
@@ -125,5 +121,5 @@ az storage account show-connection-string -n silverbridgedevmedia -g silverbridg
 ## Generate the compose file locally
 
 ```bash
-DeployTarget=compose aspire publish --apphost ./src/Aspire/SilverbridgeWeb.AppHost/SilverbridgeWeb.AppHost.csproj -o ./artifacts/compose
+aspire publish --apphost ./src/Aspire/SilverbridgeWeb.AppHost/SilverbridgeWeb.AppHost.csproj -o ./artifacts/compose
 ```

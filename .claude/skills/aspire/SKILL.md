@@ -14,10 +14,10 @@ in `src/Aspire/SilverbridgeWeb.ServiceDefaults`. Docker must be running.
 
 | Resource | What it is | Notes |
 |---|---|---|
-| `postgres` | Azure PostgreSQL Flexible Server, run locally as a container with a data volume | pgAdmin on **http://localhost:5050** (fixed host port) |
+| `postgres` | PostgreSQL container with a data volume (deployed sites use a Dokploy database service) | pgAdmin on **http://localhost:5050** (fixed host port) |
 | `silverbridgeDb` | the single database; every module has its own schema in it | connection string `ConnectionStrings:silverbridgeDb` |
-| `storage` | Azure Storage, run locally as the Azurite emulator with a data volume | blob endpoint on fixed host port **10000** |
-| `newsMedia` | blob container `news-media` (news images, anonymous blob read in Azure) | API client registered with `AddAzureBlobContainerClient("newsMedia")` |
+| `storage` | Azurite emulator with a data volume (deployed sites use an Azure Storage account) | blob endpoint on fixed host port **10000** |
+| `newsMedia` | blob container `news-media` (news images, anonymous blob read) | API client registered with `AddAzureBlobContainerClient("newsMedia")` |
 | `redis` | Redis with a data volume | distributed cache |
 | `silverbridgeweb-migrator` | `src/Backend/SilverbridgeWeb.Migrator` — applies every module's EF migrations, backfills Clerk users, then **exits** | a "Finished" state is success |
 | `silverbridgeweb-api` | `src/Backend/API/SilverbridgeWeb.Api` — private; waits for redis and for the migrator to complete | `/health`; OpenAPI + Scalar in Development |
@@ -49,14 +49,11 @@ dotnet user-secrets set "Parameters:clerk-authority" "<value>" --project src/Asp
 | `social-ai-api-key` | yes | `Social__Drafting__ApiKey` (API); locally only when `SocialDrafts` is `openai` |
 | `social-ai-model` | no | `Social__Drafting__Model` (API); locally only when `SocialDrafts` is `openai` |
 
-`webui-custom-domain` / `webui-custom-domain-certificate` have defaults; `PostgresUser`/`PostgresPassword` exist only in
-publish mode. Missing parameters make the AppHost prompt for values in the dashboard. Never put these values in
+`webui-custom-domain`, `test-site`, `contact-email` and `clerk-backfill-on-startup` exist only in publish mode. Missing parameters make the AppHost prompt for values in the dashboard. Never put these values in
 `appsettings*.json` or `modules.*.json`. A new parameter needs `builder.AddParameter("name", secret: true)` plus
-`.WithEnvironment("Section__Key", parameter)` on the consuming project, a local user secret, and a value in both deploy workflows:
-
-- **Dokploy** (`.github/workflows/deploy-dokploy.yml`, dev now and production after the cutover): add `NAME: ${{ secrets.ASPIRE_NAME }}` to the
-  "Write the .env file" step's `env:` and add `NAME` to its list of required names. The deploy fails if the compose file expects a variable that isn't set.
-- **Azure** (`.github/workflows/deploy-production.yml`, production until the cutover): add a `Parameters__<name>` entry.
+`.WithEnvironment("Section__Key", parameter)` on the consuming project, a local user secret, and a value in
+`.github/workflows/deploy-dokploy.yml`: add `NAME: ${{ secrets.ASPIRE_NAME }}` to the
+"Write the .env file" step's `env:` and add `NAME` to its list of required names. The deploy fails if the compose file expects a variable that isn't set.
 
 The user creates the GitHub secrets. See `docs/deployment.md`.
 

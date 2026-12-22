@@ -8,8 +8,8 @@ Source: [src/Aspire/SilverbridgeWeb.AppHost/Program.cs](../../src/Aspire/Silverb
 
 | Resource | Kind | Notes |
 |---|---|---|
-| `postgres` → database `silverbridgeDb` | Azure PostgreSQL Flexible Server | Runs as a container locally (`RunAsContainer`) with a data volume and pgAdmin on host port **5050**. In publish mode it uses password auth (`PostgresUser` / `PostgresPassword` parameters). |
-| `storage` → blob container `newsMedia` (`news-media`) | Azure Storage | Azurite emulator locally (blob port **10000**). See [blob-storage.md](../integrations/blob-storage.md). |
+| `postgres` → database `silverbridgeDb` | PostgreSQL container | Local only, with a data volume and pgAdmin on host port **5050**. Deployed sites use a Dokploy database service through a connection string. |
+| `storage` → blob container `newsMedia` (`news-media`) | Azurite emulator | Local only (blob port **10000**). Deployed sites use an Azure Storage account through a connection string. See [blob-storage.md](../integrations/blob-storage.md). |
 | `redis` | Redis container | Data volume. Backs the distributed cache. |
 | `silverbridgeweb-migrator` | .NET project ([src/Backend/SilverbridgeWeb.Migrator](../../src/Backend/SilverbridgeWeb.Migrator)) | Applies every module's EF Core migrations, runs the Clerk user backfill (enabled only outside publish mode), then exits. See [persistence.md](persistence.md#the-migrator). |
 | `silverbridgeweb-api` | .NET project ([src/Backend/API/SilverbridgeWeb.Api](../../src/Backend/API/SilverbridgeWeb.Api)) | **Private**. Uses `WaitFor(redis)` and `WaitForCompletion(migrator)`, so it never migrates on startup. References `silverbridgeDb`, `newsMedia` and `redis`. Secrets arrive as environment variables. Health check: `/health`. |
@@ -17,7 +17,7 @@ Source: [src/Aspire/SilverbridgeWeb.AppHost/Program.cs](../../src/Aspire/Silverb
 
 Startup order: `postgres` → `migrator` (runs to completion) → `api` (which also waits for `redis`) → `webui`.
 
-Secrets are Aspire parameters (`builder.AddParameter(..., secret: true)`) injected as environment variables, for example `Clerk__Authority`, `TeamTally__WebhookSigningSecret`, `Foireann__PrimaryApiKey` and `Payments__Stripe__SecretKey`. The API also receives `Payments__PublicBaseUrl`: the WebUI `https` endpoint locally, or `https://<custom domain>` when published. The Container Apps environment name comes from the `ACA_ENVIRONMENT_NAME` environment variable (default `silverbridgeweb-env`).
+Secrets are Aspire parameters (`builder.AddParameter(..., secret: true)`) injected as environment variables, for example `Clerk__Authority`, `TeamTally__WebhookSigningSecret`, `Foireann__PrimaryApiKey` and `Payments__Stripe__SecretKey`. The API also receives `Payments__PublicBaseUrl`: the WebUI `https` endpoint locally, or `https://<custom domain>` when published.
 
 [ServiceDefaults](../../src/Aspire/SilverbridgeWeb.ServiceDefaults) adds OpenTelemetry, health checks (`/health`, `/alive`), service discovery and the standard HTTP resilience handler to every `HttpClient`.
 
@@ -48,7 +48,7 @@ graph TB
     Stripe(["Stripe\n(Payments)"])
     FSL(["FSL ScoreConnect\n(Live score feed)"])
 
-    subgraph Azure Container Apps
+    subgraph VPS["VPS (Docker Compose, managed by Dokploy)"]
         WebUI["Blazor WebUI"]
         Migrator["Migrator\n(runs once)"]
         API["ASP.NET Core API"]
@@ -65,13 +65,12 @@ graph TB
             Social["Social"]
             FoireannMod["Foireann"]
         end
+
+        PG[("PostgreSQL\n(Dokploy database service)")]
+        Redis[("Redis")]
     end
 
-    subgraph Azure Managed Services
-        PG[("PostgreSQL\nFlexible Server")]
-        Redis[("Redis Cache")]
-        Blob[("Blob Storage\nnews-media")]
-    end
+    Blob[("Azure Blob Storage\nnews-media")]
 
     User -->|"HTTPS"| WebUI
     User -->|"OIDC sign-in"| Clerk

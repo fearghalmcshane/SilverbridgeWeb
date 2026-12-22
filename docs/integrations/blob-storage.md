@@ -6,18 +6,18 @@ News article images and videos are stored in Azure Blob Storage and served to br
 
 Defined in [AppHost Program.cs](../../src/Aspire/SilverbridgeWeb.AppHost/Program.cs):
 
-- `storage`: an Azure Storage account. In run mode it uses the **Azurite** emulator with a data volume and a fixed blob port **10000**.
-- `newsMedia`: a blob container resource named **`news-media`** (`storage.AddBlobContainer("newsMedia", "news-media")`), referenced by the API only.
-- Bicep customisation (`ConfigureInfrastructure`): `AllowBlobPublicAccess = true` on the account and `PublicAccess = Blob` on the container. This gives **blob-level** anonymous read (individual blobs are readable by URL, but the container cannot be listed). The app identity (Storage Blob Data Contributor) can't change container ACLs, so this is granted in infrastructure instead.
+- `storage`: local only, the **Azurite** emulator with a data volume and a fixed blob port **10000**.
+- `newsMedia`: the **`news-media`** blob container, referenced by the API only. Locally it is `storage.AddBlobContainer("newsMedia", "news-media")`. When deployed it is a connection string to an Azure Storage account, with the account key (see [deployment](../deployment.md#azure-blob-storage-for-news-media)).
+- Access is **blob-level** anonymous read: individual blobs are readable by URL, but the container cannot be listed. The storage account must allow anonymous access.
 
 ## API wiring
 
-[API Program.cs](../../src/Backend/API/SilverbridgeWeb.Api/Program.cs) calls `builder.AddAzureBlobContainerClient("newsMedia")`, which registers a `BlobContainerClient` for the container. This happens in the API rather than in `AddNewsModule` because the Aspire client integration extends `IHostApplicationBuilder`. It resolves the container-scoped connection string for both Azurite and managed identity.
+[API Program.cs](../../src/Backend/API/SilverbridgeWeb.Api/Program.cs) calls `builder.AddAzureBlobContainerClient("newsMedia")`, which registers a `BlobContainerClient` for the container. This happens in the API rather than in `AddNewsModule` because the Aspire client integration extends `IHostApplicationBuilder`. It resolves the container-scoped connection string for both Azurite and Azure Storage.
 
 News infrastructure ([FileStorage/](../../src/Backend/Modules/News/SilverbridgeWeb.Modules.News.Infrastructure/FileStorage)):
 
 - `AzureBlobFileStorageService` implements `IFileStorageService` (Application abstraction). `UploadAsync` stores the blob as `<lower-case ULID><original extension>` with the request's content type and returns the blob's absolute URI. `DeleteAsync` deletes by URL if the blob exists.
-- `NewsMediaContainerInitializer` is a hosted service. It creates the container with `PublicAccessType.Blob` and sets the access policy if needed. This exists for **Azurite**, which creates containers private. In Azure the call is expected to fail (no ACL rights) and is only logged as a warning.
+- `NewsMediaContainerInitializer` is a hosted service. It creates the container with `PublicAccessType.Blob` and sets the access policy if needed. It matters most for **Azurite**, which creates containers private. A failure is logged as a warning and does not stop the API.
 
 ## Upload endpoint
 

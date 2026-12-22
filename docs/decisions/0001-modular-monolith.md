@@ -4,7 +4,7 @@
 
 ## Context
 
-The site serves one GAA club. It covers several distinct areas (users, events and ticketing, attendance, facility bookings, news, match capture, payments, Foireann data), maintained by a very small team and hosted on Azure Container Apps. The areas have their own data and rules, but the traffic and team size don't justify running and operating separate services. *(Inferred from the codebase and deployment shape.)*
+The site serves one GAA club. It covers several distinct areas (users, events and ticketing, attendance, facility bookings, news, match capture, payments, Foireann data), maintained by a very small team. The areas have their own data and rules, but the traffic and team size don't justify running and operating separate services. *(Inferred from the codebase and deployment shape.)*
 
 ## Decision
 
