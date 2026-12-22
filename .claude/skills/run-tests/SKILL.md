@@ -15,8 +15,8 @@ use xUnit v3; FluentAssertions where present; no mocking library.
 |---|---|
 | Anything (always) | `dotnet build` — analyzers and style rules are errors, so the build is the first test |
 | Project references, a new module, cross-module code, `*.IntegrationEvents` | `test/SilverbridgeWeb.ArchitectureTests` (module isolation) |
-| Any code in module `<M>` | `src/Backend/Modules/<M>/test/SilverbridgeWeb.Modules.<M>.ArchitectureTests` (exists for Attendance, Events, Matches, News, Payments, Ticketing, Users) |
-| Domain logic, handlers, validators in Matches / News / Payments | `.../<M>/test/SilverbridgeWeb.Modules.<M>.UnitTests` |
+| Any code in module `<M>` | `src/Backend/Modules/<M>/test/SilverbridgeWeb.Modules.<M>.ArchitectureTests` (exists for Attendance, Events, Matches, News, Payments, Social, Ticketing, Users) |
+| Domain logic, handlers, validators in Matches / News / Payments / Social | `.../<M>/test/SilverbridgeWeb.Modules.<M>.UnitTests` |
 | EF mappings, migrations, repositories, outbox/inbox, webhooks in Matches / News / Payments / Social / Users | `.../<M>/test/SilverbridgeWeb.Modules.<M>.IntegrationTests` (**Docker required**) |
 | `src/Backend/Common/**` | `test/SilverbridgeWeb.ArchitectureTests` + every module's tests (run the CI command below) |
 | WebUI components, pages, services, webhook relays, `ClubTime`, `Money` | `src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests` (bUnit) |

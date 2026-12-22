@@ -190,7 +190,7 @@ This is a custom dispatcher — **not MediatR**.
    4. A Users migration — use the `add-ef-migration` skill (precedent: `20261029161621_AddPaymentsPermissions`).
    If the WebUI hides/shows UI by it, also add it to `src/Frontend/SilverbridgeWeb.WebUI/Services/Authorization/AppPermissions.cs`.
 
-8. **Unit test.** Unit-test projects exist for Matches, News and Payments only
+8. **Unit test.** Unit-test projects exist for Matches, News, Payments and Social only
    (`src/Backend/Modules/<Module>/test/SilverbridgeWeb.Modules.<Module>.UnitTests`): xUnit v3 + `Assert`, no mocking
    library — write small fakes for repositories and `IUnitOfWork`. Handlers/validators are internal, so the Application
    project has `Properties/AssemblyInfo.cs` with `[assembly: InternalsVisibleTo("SilverbridgeWeb.Modules.<Module>.UnitTests")]`.

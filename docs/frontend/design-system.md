@@ -2,6 +2,15 @@
 
 The WebUI ([src/Frontend/SilverbridgeWeb.WebUI](../../src/Frontend/SilverbridgeWeb.WebUI)) is Blazor **Interactive Server** with **MudBlazor**. These are the rules for new and changed pages. Folder layout and WebUI coding rules are in [src/Frontend/SilverbridgeWeb.WebUI/AGENTS.md](../../src/Frontend/SilverbridgeWeb.WebUI/AGENTS.md).
 
+## What is fixed and what is open
+
+**Fixed on every page:** the brand colours and theme tokens, the [accessibility and layout rules](#accessibility-and-layout-rules), light and dark mode, and dates through `ClubTime`. A new typeface or palette change affects the whole site, so propose it first.
+
+**Open:** layout, composition, hierarchy, imagery, motion and new components. Existing pages are examples, not a template to copy.
+
+- **Public pages** (home, news, club, fixtures and similar) should have a character of their own that suits their content. A custom header or full-width section is welcome; [Home.razor](../../src/Frontend/SilverbridgeWeb.WebUI/Pages/Home.razor) has its own hero.
+- **Account, admin and form pages** are for getting a task done. Default to the shared components below, because consistency helps people there.
+
 ## Theme
 
 Source: [Theme/SilverbridgeTheme.cs](../../src/Frontend/SilverbridgeWeb.WebUI/Theme/SilverbridgeTheme.cs), applied by `MudThemeProvider` in [Layout/MainLayout.razor](../../src/Frontend/SilverbridgeWeb.WebUI/Layout/MainLayout.razor).
@@ -23,11 +32,11 @@ Typeface: **Inter** (SIL OFL 1.1), self-hosted from `wwwroot/fonts` and set in b
 
 ## Page width and navigation
 
-Start every page with a plain element, not `MudContainer`, so all pages share the same content edge and scoped CSS works:
+Start every page with a plain element, not `MudContainer`, so scoped CSS works. Use `page-container` so pages share the same content edge. A public page can have full-width sections outside it, as the home page does:
 
 | Root element | Use for |
 |---|---|
-| `<div class="page-container my-page">` | Every page (1440px shell) |
+| `<div class="page-container my-page">` | Standard page (1440px shell) |
 | `<div class="page-container page-container--form my-page">` | Forms and lists: same left edge, content stops at 60rem |
 | `<div class="page-container page-container--focused my-page">` | Single-task pages such as checkout: centred, 44rem |
 
@@ -44,11 +53,11 @@ The app bar shows the harp alone (`images/harp.webp`, transparent), because the 
 
 ## Shared page components
 
-Source: [Components/Shared](../../src/Frontend/SilverbridgeWeb.WebUI/Components/Shared). Every new page should use them.
+Source: [Components/Shared](../../src/Frontend/SilverbridgeWeb.WebUI/Components/Shared). Use them by default on account, admin and form pages, and wherever they suit a public page. Use `StatePanel` for loading, empty and error states everywhere unless the page has a better way to show them.
 
 ### `PageHeader`
 
-The page's single `<h1>`, wrapped in `<header aria-labelledby>`.
+Renders the page's single `<h1>`, wrapped in `<header aria-labelledby>`.
 
 | Parameter | Type | Notes |
 |---|---|---|
@@ -93,7 +102,7 @@ Component tests: `SharedHeaderTests`, `StatePanelTests` in [ComponentTests](../.
 
 ## Accessibility and layout rules
 
-- **Exactly one `h1` per page**, normally from `PageHeader`. Section titles are `h2` (`SectionHeader`, `StatePanel`).
+- **Exactly one `h1` per page**, from `PageHeader` or a custom header. Focus moves to it on navigation. Section titles are `h2` (`SectionHeader`, `StatePanel`).
 - **Visible keyboard focus.** `app.css` gives `:focus-visible` a 3px yellow outline. Don't remove outlines on interactive elements. The layout has a "Skip to main content" link targeting `#main-content` (`MudMainContent`, `tabindex="-1"`).
 - **Works at 320px wide without horizontal scrolling.** `html` has `min-width: 320px`. `body` uses `overflow-x: hidden` as a safety net, so check that content still fits at 320px rather than relying on clipping. Media (`img`, `video`, `iframe`) is `max-width: 100%`.
 - Respect `prefers-reduced-motion` (`app.css` has a reduced-motion block).
@@ -108,7 +117,7 @@ Component tests: `SharedHeaderTests`, `StatePanelTests` in [ComponentTests](../.
 
 ## Dates and times: `ClubTime`
 
-The server renders in UTC (Azure containers run in UTC), so `ToLocalTime()` / `LocalDateTime` would show UTC to users. Always convert through [Services/ClubTime.cs](../../src/Frontend/SilverbridgeWeb.WebUI/Services/ClubTime.cs), which uses the explicit `Europe/Dublin` zone:
+The server renders in UTC (deployed containers run in UTC), so `ToLocalTime()` / `LocalDateTime` would show UTC to users. Always convert through [Services/ClubTime.cs](../../src/Frontend/SilverbridgeWeb.WebUI/Services/ClubTime.cs), which uses the explicit `Europe/Dublin` zone:
 
 | Member | Use |
 |---|---|
@@ -122,3 +131,5 @@ The server renders in UTC (Azure containers run in UTC), so `ToLocalTime()` / `L
 1. `dotnet test --project src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests` (bUnit).
 2. If theme or bootstrap scripts changed, run the Playwright browser tests (see [testing.md](../testing.md)).
 3. View the page at 320px and desktop width, in light and dark mode, using only the keyboard.
+4. For a new page or a redesign, treat the first working version as a draft. Look at the rendered page, get a critique from someone (or a subagent) who hasn't worked on it, and improve the weakest parts. Two rounds at most. Skip this for small fixes.
+5. Say what you couldn't check, such as signed-in pages without a test account.
