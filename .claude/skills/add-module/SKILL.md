@@ -13,7 +13,7 @@ lower-case form (for example `teams`).
 
 ## Prerequisites
 
-- .NET SDK from `global.json`, run from the repository root (PowerShell commands shown; paths work in bash with `/`).
+- .NET 11 SDK, run from the repository root (PowerShell commands shown; paths work in bash with `/`).
 - `dotnet-ef` tool, matching the EF Core version in `Directory.Packages.props` (`dotnet tool list -g`; install with
   `dotnet tool install -g dotnet-ef`).
 - Choose `<Name>` carefully:
@@ -59,7 +59,7 @@ just like the existing `modules.*.json` files.
 
 ## Step 3 — Wire every composition root
 
-Existing lists end with Payments. Add each new entry after the last entry in its list.
+Existing lists end with Social. Add each new entry after the last entry in its list.
 
 ### 3.1 API — `src\Backend\API\SilverbridgeWeb.Api\Program.cs`
 
@@ -114,7 +114,7 @@ The API never migrates on startup. Only the Migrator applies migrations.
 
 The test project references the API project, so the new assemblies are already available. No csproj change is needed.
 
-- [ ] `Abstractions\BaseTest.cs`: add, after the Payments constants:
+- [ ] `Abstractions\BaseTest.cs`: add, after the Social constant:
 
   ```csharp
   protected const string <Name>Namespace = "SilverbridgeWeb.Modules.<Name>";
@@ -124,7 +124,7 @@ The test project references the API project, so the new assemblies are already a
 - [ ] `Layers\ModuleTests.cs`: in every existing `*Module_ShouldNotHaveDependencyOn_AnyOtherModule` test, add
   `<Name>Namespace` to `otherModules`. Also add `<Name>IntegrationEventsNamespace` to `integrationEventsModules`
   wherever that list names other modules' IntegrationEvents namespaces. Payments' list (`[UsersIntegrationEventsNamespace]`)
-  is an explicit allow-list, so add to it only if Payments consumes your events.
+  is an explicit allow-list, so add to it only if Payments consumes your events. Social has no such list, because it consumes no events.
 - [ ] `Layers\ModuleTests.cs`: add a test for the new module before `BookingsAndFoireannModules_ShouldNotDependOn_MatchesImplementation`:
 
   ```csharp
@@ -134,7 +134,7 @@ The test project references the API project, so the new assemblies are already a
       string[] otherModules =
       [
           UsersNamespace, EventsNamespace, TicketingNamespace, AttendanceNamespace, NewsNamespace, MatchesNamespace,
-          PaymentsNamespace, "SilverbridgeWeb.Modules.Bookings", "SilverbridgeWeb.Modules.Foireann"
+          PaymentsNamespace, SocialNamespace, "SilverbridgeWeb.Modules.Bookings", "SilverbridgeWeb.Modules.Foireann"
       ];
       string[] integrationEventsModules =
       [

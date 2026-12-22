@@ -1,12 +1,12 @@
 ---
 name: aspire
-description: "Runs, inspects and debugs this repo's local stack with the Aspire CLI and the Aspire MCP server — AppHost at src/Aspire/SilverbridgeWeb.AppHost (PostgreSQL + pgAdmin, Azurite blob storage, Redis, migrator, API, WebUI) and its user-secret parameters (Clerk, Team Tally, Foireann, Stripe). USE FOR: aspire start, aspire stop, start the app locally, aspire describe, view aspire logs/traces, debug a resource that won't start, set AppHost parameters/secrets, add an Aspire resource or integration, update the AppHost, open the dashboard or pgAdmin. DO NOT USE FOR: production deployment (pushing to main runs aspire deploy in CI), running tests (use run-tests), non-Aspire tooling."
+description: "Runs, inspects and debugs this repo's local stack with the Aspire CLI and the Aspire MCP server — AppHost at src/Aspire/SilverbridgeWeb.AppHost (PostgreSQL + pgAdmin, Azurite blob storage, Redis, migrator, API, WebUI) and its user-secret parameters (Clerk, Team Tally, Foireann, Stripe, Social AI). USE FOR: aspire start, aspire stop, start the app locally, aspire describe, view aspire logs/traces, debug a resource that won't start, set AppHost parameters/secrets, add an Aspire resource or integration, update the AppHost, open the dashboard or pgAdmin. DO NOT USE FOR: deployment (CI does it, see docs/deployment.md), running tests (use run-tests), non-Aspire tooling."
 ---
 
 # Aspire (local stack for SilverbridgeWeb)
 
 The AppHost is a **csproj AppHost** — `src/Aspire/SilverbridgeWeb.AppHost/SilverbridgeWeb.AppHost.csproj` using
-`Aspire.AppHost.Sdk` 17.0.0 — with all resources defined in `src/Aspire/SilverbridgeWeb.AppHost/Program.cs`
+`Aspire.AppHost.Sdk` (version in that csproj) — with all resources defined in `src/Aspire/SilverbridgeWeb.AppHost/Program.cs`
 (not `apphost.cs`/`apphost.ts`). Shared service defaults (OpenTelemetry, health checks, service discovery, resilience) are
 in `src/Aspire/SilverbridgeWeb.ServiceDefaults`. Docker must be running.
 
@@ -21,6 +21,7 @@ in `src/Aspire/SilverbridgeWeb.ServiceDefaults`. Docker must be running.
 | `redis` | Redis with a data volume | distributed cache |
 | `silverbridgeweb-migrator` | `src/Backend/SilverbridgeWeb.Migrator` — applies every module's EF migrations, backfills Clerk users, then **exits** | a "Finished" state is success |
 | `silverbridgeweb-api` | `src/Backend/API/SilverbridgeWeb.Api` — private; waits for redis and for the migrator to complete | `/health`; OpenAPI + Scalar in Development |
+| `ollama` | local AI model that drafts social posts | only when the user secret `SocialDrafts` is `ollama`; the first start downloads about 3 GB (see `docs/modules/social.md`) |
 | `silverbridgeweb-webui` | `src/Frontend/SilverbridgeWeb.WebUI` — the only external endpoint; calls the API via `https+http://silverbridgeweb-api/` | `/health`; webhook relays at `/webhooks/*` |
 
 Because pgAdmin (5050) and Azurite blob (10000) use fixed host ports, **run only one AppHost at a time** (e.g. across git worktrees).
@@ -45,12 +46,19 @@ dotnet user-secrets set "Parameters:clerk-authority" "<value>" --project src/Asp
 | `foireann-secondary-api-key` | yes | `Foireann__SecondaryApiKey` (API) |
 | `stripe-secret-key` | yes | `Payments__Stripe__SecretKey` (API) |
 | `stripe-webhook-signing-secret` | yes | `Payments__Stripe__WebhookSigningSecret` (API) |
+| `social-ai-api-key` | yes | `Social__Drafting__ApiKey` (API); locally only when `SocialDrafts` is `openai` |
+| `social-ai-model` | no | `Social__Drafting__Model` (API); locally only when `SocialDrafts` is `openai` |
 
 `webui-custom-domain` / `webui-custom-domain-certificate` have defaults; `PostgresUser`/`PostgresPassword` exist only in
 publish mode. Missing parameters make the AppHost prompt for values in the dashboard. Never put these values in
 `appsettings*.json` or `modules.*.json`. A new parameter needs `builder.AddParameter("name", secret: true)` plus
-`.WithEnvironment("Section__Key", parameter)` on the consuming project, a local user secret, and (for production)
-a `Parameters__<name>` entry in `.github/workflows/deploy-production.yml` backed by a GitHub secret.
+`.WithEnvironment("Section__Key", parameter)` on the consuming project, a local user secret, and a value in both deploy workflows:
+
+- **Dokploy** (`.github/workflows/deploy-dokploy.yml`, dev now and production after the cutover): add `NAME: ${{ secrets.ASPIRE_NAME }}` to the
+  "Write the .env file" step's `env:` and add `NAME` to its list of required names. The deploy fails if the compose file expects a variable that isn't set.
+- **Azure** (`.github/workflows/deploy-production.yml`, production until the cutover): add a `Parameters__<name>` entry.
+
+The user creates the GitHub secrets. See `docs/deployment.md`.
 
 ## CLI reference
 
@@ -108,7 +116,7 @@ Inspect data in pgAdmin (http://localhost:5050): schemas per module, `outbox_mes
 
 - Don't use `aspire start --isolated` here: it isolates user secrets, so none of the parameters above are available.
 - Don't run two AppHosts at once (fixed ports 5050 and 10000).
-- Never run `aspire deploy` locally — production deploys from `main` via `.github/workflows/deploy-production.yml` (it is denied in `.claude/settings.json`).
+- Never run `aspire deploy` locally — CI deploys the dev site and production (see `docs/deployment.md`). It is denied in `.claude/settings.json`.
 - Never install the Aspire workload — it is obsolete; the SDK comes from `Aspire.AppHost.Sdk`.
 - Data volumes persist Postgres/Azurite/Redis data between runs; to start clean, stop the app and remove the volumes with Docker.
 - Prefer `aspire docs search` / https://aspire.dev for Aspire API questions over reading NuGet caches.

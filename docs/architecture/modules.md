@@ -21,6 +21,7 @@ Variations in the current code:
 |---|---|
 | Foireann | Only Application, Infrastructure and Presentation. No Domain, database, outbox or inbox. It wraps an external API (see [foireann.md](../integrations/foireann.md)). |
 | Bookings | Its DbContext maps the outbox/inbox tables, but it has no `Outbox/` or `Inbox/` processing jobs, publishes and consumes no integration events, and has no test projects. |
+| Social | No outbox or inbox: publishes and consumes no integration events (see [social.md](../modules/social.md)). |
 | Matches | Has an outbox (with retry/backoff) but no inbox. |
 | Attendance, Bookings | Their `IntegrationEvents` projects contain no events yet. |
 

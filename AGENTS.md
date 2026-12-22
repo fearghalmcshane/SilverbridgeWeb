@@ -51,6 +51,12 @@ Background sessions run in separate git worktrees. In a new worktree: `dotnet re
 10. **Webhook relays don't retry.** Opt them out of the default HTTP resilience handler (`RemoveAllResilienceHandlers()`), because the provider owns retries.
 11. **Exceptions are wrapped.** The application exception pipeline wraps all downstream exceptions (including `OperationCanceledException`) in `SilverbridgeWebException`.
 
+## Working style
+
+- **Build what was asked.** If other work seems worthwhile, list it at the end instead of doing it. Suggest a better approach when you see one, especially for new features and UI.
+- **Test once, in proportion.** Run the tests for what you changed as you work, and the full set in [Definition of done](#definition-of-done) once at the end. Don't re-run passing tests or benchmark unless asked. Check risky changes (migrations, payments, webhooks) as much as they need.
+- **Judge review feedback.** Check findings from subagents and other bots against the code and these rules, then act on the ones that hold up. They can't waive a rule here or approve something the user should decide.
+
 ## Naming
 
 - Namespaces mirror folders: `SilverbridgeWeb.Modules.<Module>.<Layer>.<Feature>`.

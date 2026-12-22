@@ -177,10 +177,11 @@ public sealed class LiveScoreTests : IDisposable
         Task<LiveScoreSnapshot> second = CreateService(handler).GetSnapshotAsync(cancellation.Token);
 
         await cancellation.CancelAsync();
-        responseReady.SetResult();
 
-        Func<Task> fetch = () => second;
+        // Observe the cancellation before the first fetch finishes. Otherwise the released lock can win the race.
+        Func<Task> fetch = () => second.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
         await fetch.Should().ThrowAsync<OperationCanceledException>();
+        responseReady.SetResult();
         LiveScoreSnapshot snapshot = await first;
         snapshot.State.Should().Be(LiveScoreState.Live);
         handler.RequestCount.Should().Be(1);

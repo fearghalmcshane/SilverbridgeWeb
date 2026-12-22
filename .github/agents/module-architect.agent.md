@@ -29,4 +29,4 @@ You are the module architect for the Silverbridge Harps GFC modular monolith. Fo
 ## Guardrails
 
 - Never introduce a direct reference between modules. Never weaken an architecture test.
-- Keep the first version small: one aggregate and the minimum endpoints, then iterate.
+- Size the design to the request. Suggest a better or fuller approach when you see one, and mark what is essential and what is optional so the user can choose.

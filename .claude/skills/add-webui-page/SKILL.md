@@ -23,10 +23,15 @@ Reference files:
 
 ## Steps
 
-1. **Create the page** in `Pages/` (sub-folder per area: `Pages/Admin/`, `Pages/Account/`, `Pages/News/` ...) with a scoped
+1. **Design it.** Read "What is fixed and what is open" and the accessibility rules in `docs/frontend/design-system.md`. Decide who
+   the page is for, the one thing they should notice or do first, and a layout that suits the content. Existing pages are examples,
+   not a template: public pages can have their own header and composition, while account, admin and form pages use
+   `PageHeader` / `SectionHeader` / `StatePanel` by default (parameters are in the design system doc).
+
+2. **Create the page** in `Pages/` (sub-folder per area: `Pages/Admin/`, `Pages/Account/`, `Pages/News/` ...) with a scoped
    stylesheet next to it (`MyThing.razor` + `MyThing.razor.css`). `_Imports.razor` already imports MudBlazor,
    `Components.Shared`, `Layout` and `Services`; add `@using SilverbridgeWeb.WebUI.Services.ApiClients` (and
-   `...Services.Authorization` if needed) per page.
+   `...Services.Authorization` if needed) per page. The technical frame, with the design left to you:
 
    ```razor
    @page "/account/things"
@@ -37,80 +42,21 @@ Reference files:
 
    <PageTitle>My things - Silverbridge Harps GAC</PageTitle>
 
-   <div class="page-container page-container--form things-page">
-       <PageHeader Eyebrow="Your account"
-                   Title="My things"
-                   Description="Everything you have registered with the club." />
-
-       @if (_loading)
-       {
-           <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading things" />
-       }
-       else if (_error is not null)
-       {
-           <StatePanel Title="Things unavailable" Description="@_error"
-                       Icon="@Icons.Material.Outlined.ErrorOutline" IconColor="Color.Error" Role="alert" />
-       }
-       else if (_things is { Count: 0 })
-       {
-           <StatePanel Title="No things yet" Description="Things you add will appear here."
-                       Icon="@Icons.Material.Outlined.Inbox" />
-       }
-       else if (_things is not null)
-       {
-           <section class="things-section">
-               <SectionHeader Title="Recent" />
-               @foreach (ThingResponse thing in _things)
-               {
-                   <MudText>@thing.Name · @ClubTime.ToLocal(thing.CreatedAtUtc).ToString("d MMM yyyy HH:mm", System.Globalization.CultureInfo.GetCultureInfo("en-GB"))</MudText>
-               }
-           </section>
-       }
+   <div class="page-container things-page">
+       @* One h1: PageHeader or your own header. *@
+       @* Handle all four states: loading, error (Role="alert"), empty and loaded. *@
    </div>
-
-   @code {
-       private IReadOnlyList<ThingResponse>? _things;
-       private bool _loading = true;
-       private string? _error;
-
-       protected override async Task OnInitializedAsync()
-       {
-           try
-           {
-               _things = await ThingsApiClient.GetMyThingsAsync();
-           }
-           catch (HttpRequestException)
-           {
-               _error = "We could not load your things. Please try again shortly.";
-           }
-           finally
-           {
-               _loading = false;
-           }
-       }
-   }
    ```
 
-   Rules (see `docs/frontend/design-system.md`):
-   - Exactly **one `h1`** — `PageHeader` renders it. `Routes.razor` moves focus to the `h1` on navigation (`FocusOnNavigate Selector="h1"`).
-   - Use `SectionHeader` (renders `h2`) for sections; `StatePanel` (renders `h2`) for loading/empty/error/forbidden states.
+   Load data in `OnInitializedAsync`, catch `HttpRequestException` and show a friendly error; `MyPayments.razor` shows the full pattern.
+
+   - `Routes.razor` moves focus to the `h1` on navigation (`FocusOnNavigate Selector="h1"`), so a custom header needs one too.
    - `<PageTitle>` format: `<Page> - Silverbridge Harps GAC`.
-   - Must work at **320px** wide with no horizontal scroll: let flex rows `flex-wrap: wrap`, use `min-width: 0` /
-     `overflow-wrap: anywhere` on text, `Breakpoint="Breakpoint.Sm"` on `MudTable`.
-   - Keep the global `:focus-visible` outline (yellow, `wwwroot/css/app.css`); never set `outline: none` on interactive elements.
-   - Use MudBlazor palette colours (`Color.Primary`, `var(--mud-palette-*)`) or the `--silverbridge-*` CSS variables, not hex values;
-     the theme (`Theme/SilverbridgeTheme.cs`) supports light and dark mode.
+   - For narrow screens: let flex rows `flex-wrap: wrap`, use `min-width: 0` / `overflow-wrap: anywhere` on text, and
+     `Breakpoint="Breakpoint.Sm"` on `MudTable`.
+   - Use palette colours (`Color.Primary`, `var(--mud-palette-*)`) or the `--silverbridge-*` CSS variables, not hex values.
    - Page-specific CSS goes in the scoped `.razor.css`; use `::deep` to style MudBlazor component internals
      (`.my-payments-section ::deep .subscription-card`). Globals only in `wwwroot/css/app.css`.
-   - Icon-only buttons need an `aria-label`; decorative icons `aria-hidden="true"`.
-
-2. **Shared component parameters**
-
-   | Component | Parameters |
-   |---|---|
-   | `PageHeader` | `Title` (required, `h1`), `Eyebrow`, `Description`, `Actions` (RenderFragment, e.g. buttons) |
-   | `SectionHeader` | `Title` (required, `h2`), `Description`, `Actions` |
-   | `StatePanel` | `Title` (required, `h2`), `Description`, `Icon` (default `Icons.Material.Outlined.Info`), `IconColor` (default `Color.Primary`), `Actions`, `Role` (default `"status"`; use `"alert"` for errors), `AriaLive` (default `"polite"`) |
 
 3. **Dates and times**: the server runs in UTC, so never use `ToLocalTime()`/`LocalDateTime`. Display with
    `ClubTime.ToLocal(utc)`; convert user-entered club-local times back with `ClubTime.ToUtc(local)` / `ClubTime.ToUtcIso(local)`;
@@ -215,16 +161,15 @@ pwsh src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests/bin/Debug/net11.0/play
 dotnet test --project src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests
 ```
 
-Manually: `aspire start`, open the `silverbridgeweb-webui` URL from `aspire describe`, check the page at 320px width, in dark
-mode, and by keyboard only.
+Then run `aspire start`, open the `silverbridgeweb-webui` URL from `aspire describe`, and follow "Checking a UI change" in
+`docs/frontend/design-system.md`, including the review rounds for a new page or redesign.
 
 ## Common mistakes
 
-- A second `h1` (e.g. a `MudText Typo="Typo.h1"`) or no `PageHeader` — breaks heading structure and focus-on-navigate.
+- No `h1`, or a second one (e.g. a `MudText Typo="Typo.h1"`) — breaks heading structure and focus-on-navigate.
 - `DateTime.ToLocalTime()` / `DateTimeOffset.LocalDateTime` — shows UTC in production. Use `ClubTime`.
 - Hard-coding the API URL or using `localhost` — always `https+http://silverbridgeweb-api/` via service discovery.
 - Forgetting `.AddHttpMessageHandler<AuthorizationHandler>()` → 401s from the API for signed-in users.
 - Assuming a hidden nav link is security — the API endpoint must `RequireAuthorization(<permission>)`.
-- Fixed widths / non-wrapping flex rows that scroll horizontally at 320px.
 - Calling the API from `OnAfterRenderAsync` without need, or not handling `HttpRequestException` (the circuit shows the error UI).
 - Expecting the Playwright tests to exercise your Razor page — they only load the static harness.

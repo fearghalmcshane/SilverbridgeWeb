@@ -66,5 +66,7 @@
     <PackageVersion Include="Ulid" Version="1.4.1" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <!-- Pinned above the version Aspire 17.0.2 pulls in (18.1.0, GHSA-r5w3-c3gf-w53h). Remove once Aspire references a patched version. -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>

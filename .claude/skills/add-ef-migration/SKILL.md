@@ -15,6 +15,7 @@ Each module with a database owns one DbContext, one PostgreSQL schema and its ow
 | Matches | `MatchesDbContext` | `src/Backend/Modules/Matches/SilverbridgeWeb.Modules.Matches.Infrastructure/Database/Migrations` |
 | News | `NewsDbContext` | `src/Backend/Modules/News/SilverbridgeWeb.Modules.News.Infrastructure/Database/Migrations` |
 | Payments | `PaymentsDbContext` | `src/Backend/Modules/Payments/SilverbridgeWeb.Modules.Payments.Infrastructure/Database/Migrations` |
+| Social | `SocialDbContext` | `src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Infrastructure/Database/Migrations` |
 | Ticketing | `TicketingDbContext` | `src/Backend/Modules/Ticketing/SilverbridgeWeb.Modules.Ticketing.Infrastructure/Database/Migrations` |
 | Users | `UsersDbContext` | `src/Backend/Modules/Users/SilverbridgeWeb.Modules.Users.Infrastructure/Database/Migrations` |
 
@@ -52,7 +53,7 @@ Foireann has no database. All contexts live in the single `silverbridgeDb` datab
      (it registers the Users module without `IDbConnectionFactory`/`IEventBus`), so EF can't create the context. No
      database connection is needed to add a migration.
    - `--output-dir Database/Migrations` keeps the namespace `SilverbridgeWeb.Modules.<Module>.Infrastructure.Database.Migrations`.
-   - News also has a design-time factory (`News.Infrastructure/Database/NewsDbContextFactory.cs`); the same command still works.
+   - News and Social also have a design-time factory (e.g. `News.Infrastructure/Database/NewsDbContextFactory.cs`); the same command still works.
 
    It creates `<timestamp>_<Name>.cs` and `<timestamp>_<Name>.Designer.cs`, and updates `<Module>DbContextModelSnapshot.cs`
    (the snapshot's `ProductVersion` annotation may change too — that's expected).
@@ -99,7 +100,7 @@ dotnet ef migrations has-pending-model-changes --project src/Backend/Modules/<Mo
 # Optional: inspect the SQL
 dotnet ef migrations script --idempotent --project src/Backend/Modules/<Module>/SilverbridgeWeb.Modules.<Module>.Infrastructure --startup-project src/Backend/SilverbridgeWeb.Migrator --context <Module>DbContext -- --environment Production
 # Modules with Testcontainers integration tests apply all migrations to a real PostgreSQL (Docker must be running):
-dotnet test --project src/Backend/Modules/<Matches|News|Payments>/test/SilverbridgeWeb.Modules.<Module>.IntegrationTests
+dotnet test --project src/Backend/Modules/<Matches|News|Payments|Social|Users>/test/SilverbridgeWeb.Modules.<Module>.IntegrationTests
 ```
 
 Locally end to end: `aspire start`, then `aspire logs silverbridgeweb-migrator` should show `Migration complete for <Module>DbContext.`
