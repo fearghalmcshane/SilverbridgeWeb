@@ -52,7 +52,7 @@ internal static class ClubDocumentEndpoints
 
     /// <summary>
     /// The absolute <c>/agm</c> link for a site base URI. Forces https off localhost because TLS terminates
-    /// at the Container Apps ingress, so the app itself may see plain http.
+    /// at the reverse proxy (Traefik), so the app itself may see plain http.
     /// </summary>
     public static Uri PublicAgmUri(Uri baseUri)
     {

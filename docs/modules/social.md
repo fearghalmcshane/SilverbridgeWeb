@@ -86,7 +86,7 @@ Schema `social`: `social_post_requests`, `social_posts`, `social_post_images`. P
 
 `Social:Drafting` in `modules.social.json`: `IntervalInSeconds`, `TimeoutInSeconds`, `MaxOutputTokens` (default 1000, which leaves reasoning models room to think) and `Temperature` (empty by default, because some newer OpenAI models refuse one).
 
-From the AppHost, as environment variables: `ApiKey` and `Model`, plus `Endpoint` for anything but OpenAI. On Dokploy they come from the optional `ASPIRE_SOCIAL_AI_API_KEY` secret and `SOCIAL_AI_MODEL` variable (see [deployment](../deployment.md)). The Azure deploy passes none, so drafting is off there.
+From the AppHost, as environment variables: `ApiKey` and `Model`, plus `Endpoint` for anything but OpenAI. On Dokploy they come from the optional `ASPIRE_SOCIAL_AI_API_KEY` secret and `SOCIAL_AI_MODEL` variable (see [deployment](../deployment.md)).
 
 ## Tests
 

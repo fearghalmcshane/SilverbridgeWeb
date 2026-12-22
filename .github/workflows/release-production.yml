@@ -2,10 +2,7 @@ name: Release to Production
 
 # Publishing a GitHub Release (tag vYYYY.MM.N on main) deploys that commit to production on Dokploy, reusing the
 # images already built and tested on dev. The "production" environment's required reviewer approves the deploy.
-# Run it by hand with an older tag to roll back.
-#
-# Switched off until the production cutover: set the repository variable PRODUCTION_DEPLOY_TARGET to "dokploy" (and
-# delete deploy-production.yml, the Azure deploy). See docs/deployment.md.
+# Run it by hand with an older tag to roll back. See docs/deployment.md.
 
 on:
   release:
@@ -27,7 +24,6 @@ concurrency:
 
 jobs:
   build:
-    if: vars.PRODUCTION_DEPLOY_TARGET == 'dokploy'
     uses: ./.github/workflows/build-images.yml
     with:
       ref: ${{ github.event.release.tag_name || inputs.tag }}

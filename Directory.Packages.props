@@ -13,8 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
-    <PackageVersion Include="Aspire.Hosting.Azure.AppContainers" Version="17.0.2" />
-    <PackageVersion Include="Aspire.Hosting.Azure.PostgreSQL" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.2" />
     <PackageVersion Include="Aspire.Azure.Storage.Blobs" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Docker" Version="17.0.2" />
@@ -25,6 +23,7 @@
     <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="11.0.1" />
     <PackageVersion Include="Stripe.net" Version="53.2.1" />
     <PackageVersion Include="Svix" Version="2.11.2" />
+    <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Redis" Version="17.0.2" />
     <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="17.0.2" />
     <PackageVersion Include="Aspire.StackExchange.Redis" Version="17.0.2" />

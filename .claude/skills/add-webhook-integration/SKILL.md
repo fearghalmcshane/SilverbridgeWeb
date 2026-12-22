@@ -38,12 +38,9 @@ Reference implementations — copy the closest one:
    ```
 
    Locally: `dotnet user-secrets set "Parameters:acme-webhook-signing-secret" "<secret>" --project src/Aspire/SilverbridgeWeb.AppHost`.
-   Deployed sites need it in both workflows, or the Dokploy deploy fails:
-   - `.github/workflows/deploy-dokploy.yml` (dev now, production after the cutover): add
-     `ACME_WEBHOOK_SIGNING_SECRET: ${{ secrets.ASPIRE_ACME_WEBHOOK_SIGNING_SECRET }}` to the "Write the .env file" step's `env:`, and add
-     the name to its list of required names.
-   - `.github/workflows/deploy-production.yml` (Azure, until the cutover): add
-     `Parameters__acme-webhook-signing-secret: ${{ secrets.ASPIRE_ACME_WEBHOOK_SIGNING_SECRET }}`.
+   Deployed sites need it in `.github/workflows/deploy-dokploy.yml`, or the deploy fails: add
+   `ACME_WEBHOOK_SIGNING_SECRET: ${{ secrets.ASPIRE_ACME_WEBHOOK_SIGNING_SECRET }}` to the "Write the .env file" step's `env:`, and add
+   the name to its list of required names.
 
    Tell the user to create the GitHub secret for each environment before merging. Never put the secret in `modules.*.json`.
 

@@ -10,9 +10,8 @@ namespace SilverbridgeWeb.Modules.News.Infrastructure.FileStorage;
 /// Grants anonymous blob-level read on the media container so browsers can render media by URL.
 /// </summary>
 /// <remarks>
-/// In Azure this is provisioned declaratively in the AppHost, and the app identity deliberately lacks
-/// the container-ACL rights this would need, so a failure here is expected and non-fatal. It exists for
-/// the Azurite emulator, which creates containers private and offers no provisioning hook.
+/// Deployed sites connect with the storage account key, so this also works there. It matters most for the Azurite
+/// emulator, which creates containers private. A failure is logged and does not stop the API.
 /// </remarks>
 internal sealed class NewsMediaContainerInitializer(
     BlobContainerClient blobContainerClient,
