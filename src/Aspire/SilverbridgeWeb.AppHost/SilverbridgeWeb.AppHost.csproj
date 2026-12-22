@@ -18,6 +18,8 @@
     <PackageReference Include="Aspire.Hosting.Dotnet" />
     <PackageReference Include="Aspire.Hosting.Redis" />
     <PackageReference Include="Azure.Storage.Blobs" />
+    <!-- Lifts the vulnerable transitive YamlDotNet (see Directory.Packages.props). -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>
