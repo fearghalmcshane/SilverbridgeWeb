@@ -14,7 +14,7 @@ Lets the PRO (Communications Officer) describe something once and get a draft fo
 
 | Entity | Behaviour |
 |---|---|
-| [`SocialPostRequest`](../../src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Domain/Posts/SocialPostRequest.cs) | The brief, an optional photo with alt text, who asked, and `SourceType` / `SourceId` (always `Manual` for now). Instagram needs a photo, and a photo needs alt text. |
+| [`SocialPostRequest`](../../src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Domain/Posts/SocialPostRequest.cs) | The type of post, the points to get across (`Brief`), an optional tone and link to share, an optional photo with alt text, who asked, and `SourceType` / `SourceId` (always `Manual` for now). Instagram needs a photo, and a photo needs alt text. |
 | [`SocialPost`](../../src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Domain/Posts/SocialPost.cs) | One per channel. `Version` goes up whenever the text changes. An approval records who, when and which version, and any change to the text removes it. |
 
 Statuses: `Drafting` → `Drafted` or `DraftFailed`; `Drafted` → `Approved`; any → `Rejected`. Editing by hand works in every state, so the module is usable without AI.
@@ -26,7 +26,7 @@ Statuses: `Drafting` → `Drafted` or `DraftFailed`; `Drafted` → `Approved`; a
 | GET | `social/requests` | `social:read` |
 | GET | `social/requests/{id:guid}` | `social:read` |
 | GET | `social/requests/{id:guid}/image` | `social:read` |
-| POST | `social/requests` (multipart: `brief`, `channels`, `image`, `imageAltText`) | `social:write` |
+| POST | `social/requests` (multipart: `type`, `brief`, `channels`, `tone`, `link`, `includeIrish`, `image`, `imageAltText`) | `social:write` |
 | PUT | `social/posts/{id:guid}` (`content`, `version`) | `social:write` |
 | PUT | `social/posts/{id:guid}/regenerate` (`version`) | `social:write` |
 | PUT | `social/posts/{id:guid}/approve` (`version`) | `social:approve` |
@@ -44,25 +44,25 @@ Communications Officer and Administrator have all three permissions. The pages a
 
 A person always wins: if someone edits or rejects the post during the call, the row version (`xmin`) has changed and the AI's reply is dropped.
 
-Only the brief is sent to the AI. The photo, its alt text and the user's name are not.
+Only the points, type and tone are sent to the AI. The photo, its alt text, the link and the user's name are not. The code adds the link under Facebook and WhatsApp drafts (links don't work in Instagram captions).
 
 ## Prompts and layout (`Infrastructure/Drafting/`)
 
-The code decides what kind of post a brief needs and gives the AI only that instruction, because small models miss exceptions buried in long rules. The style follows the club PRO's own Facebook posts: a proud, warm volunteer voice, a block layout for fixtures, events and results, few hashtags, and "Silverbridge Harps abú! 💙💛". All of it has unit tests.
+The person picks the type of post, and the AI gets only that type's instruction, because models miss exceptions buried in long rules. The style follows the club PRO's own Facebook posts: a proud, warm volunteer voice, a block layout for fixtures, events and results, few hashtags, and "Silverbridge Harps abú! 💙💛". [`DraftPrompt`](../../src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Infrastructure/Drafting/DraftPrompt.cs) holds the prompts.
 
-[`DraftPrompt`](../../src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Infrastructure/Drafting/DraftPrompt.cs) holds the prompts and sorts each brief, in this order:
+| Type | How the draft is made |
+|---|---|
+| Greeting, Congratulations, News | Written fresh from the points, with example notes and posts to set the voice. The examples are about other things, so their facts are easy to spot if they leak. |
+| Fixture, Event | The AI picks out the facts and [`UpcomingPostLayout`](../../src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Infrastructure/Drafting/UpcomingPostLayout.cs) lays them out. A fixture gets `FIXTURE`, 🏆 competition, 🏐 teams, 📅 date, ⏱️ throw-in, 📍 venue (or Away / Home), 👤 referee, then the sign-off. An event gets its title in capitals, then 📅 🕒 📍 🎟️. Any line whose words are not in the points is dropped, and a number needs the same neighbours, so "12.30am" is not accepted from "12 October at 10.30am". |
+| TeamLineout | `TEAM NEWS`, the match details, the players, the subs. [`TeamLineoutLayout`](../../src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Infrastructure/Drafting/TeamLineoutLayout.cs) refuses a name that isn't in the points or comes twice, and a list shorter than the numbered players. Players are numbered only if the points number them. |
+| Result | `RESULT`, the competition, each team with its score, then a short report. [`ResultPostLayout`](../../src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Infrastructure/Drafting/ResultPostLayout.cs) refuses teams or scores that aren't in the points or are in a different order, so a wrong or swapped score fails the attempt. Without two scores it is written as news. |
+| Cancellation, Bereavement | Plain or formal notices. Emoji and hashtags are removed in code and the tone is ignored. |
 
-| Kind | Brief | Post |
-|---|---|---|
-| Sad news | mentions a death, funeral, condolences, RIP | A formal notice ("Silverbridge GFC: Name RIP"). Emoji and hashtags are removed in code. |
-| Result | has a score such as 2-11 | `RESULT`, the competition, each team with its score, then the AI's short report. [`ResultPostLayout`](../../src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Infrastructure/Drafting/ResultPostLayout.cs) refuses teams or scores that aren't in the brief, or that come in a different order from the brief, so the attempt fails rather than post a wrong or swapped score. Cancellations are sorted out before results, and dates such as 2026-12-18 are not read as scores. |
-| Called off | cancelled, postponed, called off | A few plain sentences. Emoji and hashtags are removed in code. |
-| Upcoming | has a time | A match (two teams with "v") gets `FIXTURE`, then 🏆 competition, 🏐 teams, 📅 date, ⏱️ throw-in, 📍 venue (or Away / Home), 👤 referee, then the sign-off. An event gets its title in capitals, then 📅 🕒 📍 🎟️. [`UpcomingPostLayout`](../../src/Backend/Modules/Social/SilverbridgeWeb.Modules.Social.Infrastructure/Drafting/UpcomingPostLayout.cs) drops any line whose words are not in the brief. A number must also have the same neighbours as in the brief, so "12.30am" is not accepted from "12 October at 10.30am". |
-| General | anything else | A few sentences for the channel. |
+With `IncludeIrish`, a second AI call translates the finished English draft, and the Irish goes above it with "—" between them. The sign-off and hashtags are not repeated. A translation is refused, and the attempt fails, unless it has exactly the same numbers and leaves numbered players' lines unchanged. The wording is not checked, so an Irish speaker should read it. The small local model's Irish is not usable: test this with OpenAI.
 
-For results and upcoming posts the AI only picks out the facts, as JSON with a schema, and the code lays them out. Its own sentences (the report and the closing line) are not checked, so read them. Hashtags are added only on Instagram.
+The tone (happy, excited, neutral, sombre) changes only the wording, and a sombre post has its emoji removed. A freely written post is refused, and tried again, if it has a number that isn't in the points, such as a made-up year. Its other wording, reports and closing lines are not checked, so read them. Hashtags are added only on Instagram.
 
-What worked when tuning a small model: tell it what to do, not what to avoid ("never mention X" makes X more likely), and don't name details it might add ("say when training is back on" made it invent a date). Fix in code what the model keeps getting wrong, as with emoji on bad news.
+What worked when tuning a small model: tell it what to do, not what to avoid ("never mention X" makes X more likely), and don't name details it might add ("say when training is back on" made it invent a date). Fix in code what the model keeps getting wrong, as with emoji on bad news. A prompt that is all about sticking to the facts makes it hand the notes back, so types that are mostly wording ask for fresh sentences and show examples.
 
 ## Running the AI locally
 
@@ -84,13 +84,13 @@ Schema `social`: `social_post_requests`, `social_posts`, `social_post_images`. P
 
 ## Configuration
 
-`Social:Drafting` in `modules.social.json`: `IntervalInSeconds`, `TimeoutInSeconds`, `MaxOutputTokens` (default 1000, which leaves reasoning models room to think) and `Temperature` (empty by default, because some newer OpenAI models refuse one).
+`Social:Drafting` in `modules.social.json`: `IntervalInSeconds`, `TimeoutInSeconds`, `MaxOutputTokens` (default 4000, which leaves reasoning models room to think) and `Temperature` (empty by default, because some newer OpenAI models refuse one).
 
 From the AppHost, as environment variables: `ApiKey` and `Model`, plus `Endpoint` for anything but OpenAI. On Dokploy they come from the optional `ASPIRE_SOCIAL_AI_API_KEY` secret and `SOCIAL_AI_MODEL` variable (see [deployment](../deployment.md)).
 
 ## Tests
 
-- Unit: approval, versions and attempts, the prompts, the upcoming and result layouts and the AI client (with a fake `IChatClient`).
+- Unit: approval, versions and attempts, the prompts, the upcoming, lineout and result layouts and the AI client (with a fake `IChatClient`).
 - Integration (Testcontainers): upload, drafting, approval and permissions, and an edit made while the AI is writing.
 - Component: `SocialPostPagesTests` in the WebUI component tests.
 

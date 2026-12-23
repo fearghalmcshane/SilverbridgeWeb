@@ -39,7 +39,7 @@ internal sealed class GenerateNextDraftCommandHandler(
             return true;
         }
 
-        string brief = await repository.GetBriefAsync(post.RequestId, cancellationToken);
+        SocialPostBrief brief = await repository.GetBriefAsync(post.RequestId, cancellationToken);
         Result<string> draft = await draftGenerator.GenerateAsync(attemptId.Value, post.Channel, brief, cancellationToken);
 
         if (draft.IsSuccess)

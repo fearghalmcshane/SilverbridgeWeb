@@ -134,7 +134,7 @@ if (string.Equals(socialDrafts, "ollama", StringComparison.OrdinalIgnoreCase))
         .WithEnvironment("Social__Drafting__Model", model)
         // A small model keeps closer to the facts when it is less inventive, and needs no room to reason.
         .WithEnvironment("Social__Drafting__Temperature", "0.3")
-        .WithEnvironment("Social__Drafting__MaxOutputTokens", "500");
+        .WithEnvironment("Social__Drafting__MaxOutputTokens", "1000");
 }
 else if (isPublishMode || string.Equals(socialDrafts, "openai", StringComparison.OrdinalIgnoreCase))
 {

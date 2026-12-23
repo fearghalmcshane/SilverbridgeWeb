@@ -29,7 +29,7 @@ internal sealed class AiSocialDraftGenerator(
     public async Task<Result<string>> GenerateAsync(
         Guid attemptId,
         SocialChannel channel,
-        string brief,
+        SocialPostBrief brief,
         CancellationToken cancellationToken = default)
     {
         if (chatClient is null || !_options.IsConfigured)
@@ -37,24 +37,14 @@ internal sealed class AiSocialDraftGenerator(
             return Result.Failure<string>(SocialDraftErrors.NotConfigured);
         }
 
-        BriefKind kind = DraftPrompt.Classify(brief);
+        SocialPostType type = DraftPrompt.TypeFor(brief);
 
-        ChatMessage[] messages =
-        [
-            new(ChatRole.System, DraftPrompt.System),
-            new(ChatRole.User, DraftPrompt.User(kind, channel, brief))
-        ];
-
-        var chatOptions = new ChatOptions
+        ChatResponseFormat? format = type switch
         {
-            Temperature = _options.Temperature,
-            MaxOutputTokens = _options.MaxOutputTokens,
-            ResponseFormat = kind switch
-            {
-                BriefKind.Upcoming => ChatResponseFormat.ForJsonSchema(UpcomingFacts.Schema, "upcoming"),
-                BriefKind.Result => ChatResponseFormat.ForJsonSchema(ResultFacts.Schema, "result"),
-                _ => null
-            }
+            SocialPostType.Fixture or SocialPostType.Event => ChatResponseFormat.ForJsonSchema(UpcomingFacts.Schema, "upcoming"),
+            SocialPostType.TeamLineout => ChatResponseFormat.ForJsonSchema(LineoutFacts.Schema, "lineout"),
+            SocialPostType.Result => ChatResponseFormat.ForJsonSchema(ResultFacts.Schema, "result"),
+            _ => null
         };
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -62,26 +52,36 @@ internal sealed class AiSocialDraftGenerator(
 
         try
         {
-            ChatResponse response = await chatClient.GetResponseAsync(messages, chatOptions, timeout.Token);
-            string text = response.Text.Trim();
+            string? text = await AskAsync(
+                chatClient,
+                attemptId,
+                DraftPrompt.System,
+                DraftPrompt.User(channel, brief),
+                format,
+                timeout.Token);
 
-            // Anything but a natural stop means the post was cut off or refused.
-            if (text.Length == 0 || response.FinishReason is { } reason && reason != ChatFinishReason.Stop)
+            if (text is null)
             {
-                logger.LogWarning(
-                    "Social - Draft attempt {AttemptId} got an empty or unfinished answer ({FinishReason})",
-                    attemptId,
-                    response.FinishReason);
+                return Result.Failure<string>(SocialDraftErrors.Failed);
+            }
+
+            if (!DraftPrompt.IsLaidOut(type) && !DraftText.HasOnlyNumbersFrom(brief.Points, text))
+            {
+                logger.LogWarning("Social - Draft attempt {AttemptId} used a number that isn't in the notes", attemptId);
 
                 return Result.Failure<string>(SocialDraftErrors.Failed);
             }
 
-            string? draft = kind switch
+            string? draft = type switch
             {
-                BriefKind.Upcoming => LayOut<UpcomingFacts>(text, facts => UpcomingPostLayout.Build(facts, brief, channel)),
-                BriefKind.Result => LayOut<ResultFacts>(text, facts => ResultPostLayout.Build(facts, brief, channel)),
+                SocialPostType.Fixture or SocialPostType.Event =>
+                    LayOut<UpcomingFacts>(text, facts => UpcomingPostLayout.Build(facts, brief.Points, type, channel)),
+                SocialPostType.TeamLineout =>
+                    LayOut<LineoutFacts>(text, facts => TeamLineoutLayout.Build(facts, brief.Points, channel)),
+                SocialPostType.Result => LayOut<ResultFacts>(text, facts => ResultPostLayout.Build(facts, brief.Points, channel)),
+
                 // A small model adds emoji to bad news despite the instruction.
-                BriefKind.SadNews or BriefKind.CalledOff => DraftText.WithoutEmojiOrHashtags(text),
+                _ when DraftPrompt.IsPlain(type) || brief.Tone == SocialPostTone.Sombre => DraftText.WithoutEmojiOrHashtags(text),
                 _ => text
             };
 
@@ -92,7 +92,23 @@ internal sealed class AiSocialDraftGenerator(
                 return Result.Failure<string>(SocialDraftErrors.Failed);
             }
 
-            return draft;
+            if (brief.IncludeIrish)
+            {
+                string english = DraftText.WithoutEnding(draft);
+                string? irish = await AskAsync(chatClient, attemptId, DraftPrompt.TranslatorSystem, english, null, timeout.Token);
+
+                if (irish is null || !DraftText.KeepsTheFacts(english, irish))
+                {
+                    logger.LogWarning("Social - Draft attempt {AttemptId} has no Irish translation with the same facts", attemptId);
+
+                    return Result.Failure<string>(SocialDraftErrors.Failed);
+                }
+
+                draft = DraftText.Paragraphs(irish, "—", draft);
+            }
+
+            // Links don't work in an Instagram caption.
+            return channel == SocialChannel.Instagram ? draft : DraftText.Paragraphs(draft, brief.Link);
         }
         catch (ClientResultException exception) when (exception.Status is >= 400 and < 500 and not 408 and not 429)
         {
@@ -110,6 +126,41 @@ internal sealed class AiSocialDraftGenerator(
 
             return Result.Failure<string>(SocialDraftErrors.Unavailable);
         }
+    }
+
+    /// <returns>The answer, or null when it is empty or anything but a natural stop, which means it was cut off or refused.</returns>
+    private async Task<string?> AskAsync(
+        IChatClient client,
+        Guid attemptId,
+        string system,
+        string user,
+        ChatResponseFormat? format,
+        CancellationToken cancellationToken)
+    {
+        var chatOptions = new ChatOptions
+        {
+            Temperature = _options.Temperature,
+            MaxOutputTokens = _options.MaxOutputTokens,
+            ResponseFormat = format
+        };
+
+        ChatResponse response = await client.GetResponseAsync(
+            [new(ChatRole.System, system), new(ChatRole.User, user)],
+            chatOptions,
+            cancellationToken);
+        string text = response.Text.Trim();
+
+        if (text.Length > 0 && (response.FinishReason is null || response.FinishReason == ChatFinishReason.Stop))
+        {
+            return text;
+        }
+
+        logger.LogWarning(
+            "Social - Draft attempt {AttemptId} got an empty or unfinished answer ({FinishReason})",
+            attemptId,
+            response.FinishReason);
+
+        return null;
     }
 
     /// <remarks>A field the model leaves out takes its default, an empty string: "the brief doesn't say".</remarks>

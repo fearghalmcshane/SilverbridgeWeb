@@ -106,15 +106,30 @@ public sealed class SocialPostPagesTests : IAsyncDisposable
     }
 
     [Fact]
-    public void NewPostNeedsAPhotoForInstagram()
+    public async Task NewPostNeedsATypeAndAPhotoForInstagram()
     {
         IRenderedComponent<NewSocialPost> cut = _context.Render<NewSocialPost>();
 
-        cut.Find("textarea").Input("Bingo on Friday");
+        await cut.Find("textarea").InputAsync(new ChangeEventArgs { Value = "Bingo on Friday" });
+        Button(cut, "Write drafts").HasAttribute("disabled").Should().BeTrue();
+
+        await ChooseTypeAsync(cut, SocialPostType.Event);
         Button(cut, "Write drafts").HasAttribute("disabled").Should().BeFalse();
 
-        cut.FindAll("input[type=checkbox]")[1].Change(true);
+        await cut.FindAll("fieldset input[type=checkbox]")[1].ChangeAsync(new ChangeEventArgs { Value = true });
         Button(cut, "Write drafts").HasAttribute("disabled").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task NewPostShowsAnExampleForTheType_AndNoToneForBadNews()
+    {
+        IRenderedComponent<NewSocialPost> cut = _context.Render<NewSocialPost>();
+
+        await ChooseTypeAsync(cut, SocialPostType.Greeting);
+        cut.Markup.Should().Contain("Christmas message").And.Contain("Tone (optional)");
+
+        await ChooseTypeAsync(cut, SocialPostType.Bereavement);
+        cut.Markup.Should().Contain("Funeral arrangements").And.NotContain("Tone (optional)");
     }
 
     [Fact]
@@ -136,6 +151,12 @@ public sealed class SocialPostPagesTests : IAsyncDisposable
 
     private IRenderedComponent<ReviewSocialPost> RenderReview() =>
         _context.Render<ReviewSocialPost>(parameters => parameters.Add(page => page.Id, RequestId));
+
+    private static Task ChooseTypeAsync(IRenderedComponent<NewSocialPost> cut, SocialPostType type)
+    {
+        MudSelect<SocialPostType?> select = cut.FindComponent<MudSelect<SocialPostType?>>().Instance;
+        return cut.InvokeAsync(() => select.ValueChanged.InvokeAsync(type));
+    }
 
     private static AngleSharp.Dom.IElement Button(IRenderedComponent<IComponent> cut, string text) =>
         cut.FindAll("button").Single(b => b.TextContent.Trim() == text);
@@ -172,7 +193,7 @@ public sealed class SocialPostPagesTests : IAsyncDisposable
             string content = isOther ? "Quiz on Saturday" : "Bingo on Friday";
 
             return Json(HttpStatusCode.OK, $$"""
-                {"id":"{{(isOther ? OtherRequestId : RequestId)}}","brief":"Bingo","hasImage":false,"requestedByName":"Pat","createdAtUtc":"2026-12-16T20:00:00Z",
+                {"id":"{{(isOther ? OtherRequestId : RequestId)}}","type":6,"brief":"Bingo","hasImage":false,"requestedByName":"Pat","createdAtUtc":"2026-12-16T20:00:00Z",
                  "posts":[{"id":"{{PostId}}","channel":0,"status":2,"content":"{{content}}","version":3,"maxLength":5000}]}
                 """);
         }

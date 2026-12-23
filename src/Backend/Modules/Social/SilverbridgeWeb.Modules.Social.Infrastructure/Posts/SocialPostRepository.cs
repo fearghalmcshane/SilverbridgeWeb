@@ -20,11 +20,11 @@ internal sealed class SocialPostRepository(SocialDbContext context) : ISocialPos
             .FirstOrDefaultAsync(cancellationToken);
     }
 
-    public async Task<string> GetBriefAsync(Guid requestId, CancellationToken cancellationToken = default)
+    public async Task<SocialPostBrief> GetBriefAsync(Guid requestId, CancellationToken cancellationToken = default)
     {
         return await context.SocialPostRequests
             .Where(r => r.Id == requestId)
-            .Select(r => r.Brief)
+            .Select(r => new SocialPostBrief(r.Type, r.Brief, r.Tone, r.Link, r.IncludeIrish))
             .SingleAsync(cancellationToken);
     }
 

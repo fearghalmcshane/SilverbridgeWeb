@@ -7,6 +7,7 @@ public sealed class SocialPostRequest : Entity
 {
     public const int MaxBriefLength = 4000;
     public const int MaxAltTextLength = 500;
+    public const int MaxLinkLength = 1000;
     public const string ManualSource = "Manual";
 
     private readonly List<SocialPost> _posts = [];
@@ -17,7 +18,15 @@ public sealed class SocialPostRequest : Entity
 
     public Guid Id { get; private set; }
 
+    public SocialPostType Type { get; private set; }
+
     public string Brief { get; private set; }
+
+    public SocialPostTone? Tone { get; private set; }
+
+    public string? Link { get; private set; }
+
+    public bool IncludeIrish { get; private set; }
 
     public string? ImageAltText { get; private set; }
 
@@ -37,7 +46,7 @@ public sealed class SocialPostRequest : Entity
     public IReadOnlyCollection<SocialPost> Posts => [.. _posts];
 
     public static Result<SocialPostRequest> Create(
-        string brief,
+        SocialPostBrief brief,
         IReadOnlyCollection<SocialChannel> channels,
         byte[]? jpeg,
         string? imageAltText,
@@ -63,7 +72,11 @@ public sealed class SocialPostRequest : Entity
         var request = new SocialPostRequest
         {
             Id = Ulid.NewUlid().ToGuid(),
-            Brief = brief.Trim(),
+            Type = brief.Type,
+            Brief = brief.Points.Trim(),
+            Tone = brief.Tone,
+            Link = string.IsNullOrWhiteSpace(brief.Link) ? null : brief.Link.Trim(),
+            IncludeIrish = brief.IncludeIrish,
             ImageAltText = jpeg is null ? null : imageAltText!.Trim(),
             SourceType = ManualSource,
             RequestedByUserId = requestedByUserId,

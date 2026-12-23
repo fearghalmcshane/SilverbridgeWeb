@@ -141,7 +141,7 @@ public sealed class SocialPostTests
     }
 
     private static Result<SocialPostRequest> Create(SocialChannel[] channels, byte[]? jpeg = null, string? altText = null) =>
-        SocialPostRequest.Create("Training is on", channels, jpeg, altText, Approver, "Pat", Now);
+        SocialPostRequest.Create(new SocialPostBrief(SocialPostType.News, "Training is on"), channels, jpeg, altText, Approver, "Pat", Now);
 
     private static SocialPost NewPost() => Create([SocialChannel.Facebook]).Value.Posts.Single();
 
