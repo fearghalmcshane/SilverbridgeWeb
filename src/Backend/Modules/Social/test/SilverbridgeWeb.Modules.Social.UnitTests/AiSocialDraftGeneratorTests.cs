@@ -13,6 +13,8 @@ public sealed class AiSocialDraftGeneratorTests
 {
     private static readonly Guid AttemptId = Guid.Parse("0198a000-0000-7000-8000-000000000002");
 
+    private static readonly SocialPostBrief News = new(SocialPostType.News, "New jerseys are in the club shop.");
+
     private static readonly DraftingOptions Configured = new() { ApiKey = "key", Model = "model", Temperature = 0.3f };
 
     [Fact]
@@ -20,7 +22,7 @@ public sealed class AiSocialDraftGeneratorTests
     {
         using var client = new FakeChatClient(_ => Answer("New jerseys are in! 🎉"));
 
-        Result<string> result = await GenerateAsync(client, "New jerseys are in the club shop.");
+        Result<string> result = await GenerateAsync(client, News);
 
         Assert.Equal("New jerseys are in! 🎉", result.Value);
         Assert.Null(client.Options!.ResponseFormat);
@@ -35,20 +37,37 @@ public sealed class AiSocialDraftGeneratorTests
         using var client = new FakeChatClient(_ => Answer(
             """{"title":"Quiz night","teams":"","competition":"","date":"Friday","time":"8pm","place":"","referee":"","price":"","closing":""}"""));
 
-        Result<string> result = await GenerateAsync(client, "Club quiz Friday 8pm.");
+        Result<string> result = await GenerateAsync(client, new SocialPostBrief(SocialPostType.Event, "Club quiz Friday 8pm."));
 
         Assert.Equal("QUIZ NIGHT\n\n📅 Friday\n🕒 8pm", result.Value);
         Assert.IsType<ChatResponseFormatJson>(client.Options!.ResponseFormat);
     }
 
     [Theory]
-    [InlineData("John Murphy died. Funeral Monday.", "Rest in peace John. ☘️ #SilverbridgeHarps", "Rest in peace John.")]
-    [InlineData("Training is cancelled tonight.", "Training is cancelled. 💪💙 #SilverbridgeHarps", "Training is cancelled.")]
-    public async Task GenerateAsync_RemovesEmojiAndHashtags_FromBadNews(string brief, string answer, string expected)
+    [InlineData(SocialPostType.Bereavement, null, "Rest in peace John. ☘️ #SilverbridgeHarps", "Rest in peace John.")]
+    [InlineData(SocialPostType.Cancellation, null, "Training is cancelled. 💪💙 #SilverbridgeHarps", "Training is cancelled.")]
+    [InlineData(SocialPostType.Greeting, SocialPostTone.Sombre, "Thinking of you all. 💙", "Thinking of you all.")]
+    public async Task GenerateAsync_RemovesEmojiAndHashtags_FromBadNews(
+        SocialPostType type,
+        SocialPostTone? tone,
+        string answer,
+        string expected)
     {
         using var client = new FakeChatClient(_ => Answer(answer));
 
-        Result<string> result = await GenerateAsync(client, brief);
+        Result<string> result = await GenerateAsync(client, new SocialPostBrief(type, "Notes", tone));
+
+        Assert.Equal(expected, result.Value);
+    }
+
+    [Theory]
+    [InlineData(SocialChannel.Facebook, "Give blood on Friday.\n\nhttps://example.com/post")]
+    [InlineData(SocialChannel.Instagram, "Give blood on Friday.")]
+    public async Task GenerateAsync_AddsTheLink_WhereItWorks(SocialChannel channel, string expected)
+    {
+        using var client = new FakeChatClient(_ => Answer("Give blood on Friday."));
+
+        Result<string> result = await GenerateAsync(client, News with { Link = "https://example.com/post" }, channel: channel);
 
         Assert.Equal(expected, result.Value);
     }
@@ -60,7 +79,7 @@ public sealed class AiSocialDraftGeneratorTests
     {
         using var client = new FakeChatClient(_ => Answer(text, new ChatFinishReason(finishReason)));
 
-        Result<string> result = await GenerateAsync(client, "New jerseys are in the club shop.");
+        Result<string> result = await GenerateAsync(client, News);
 
         Assert.Equal(SocialDraftErrors.Failed, result.Error);
     }
@@ -71,7 +90,7 @@ public sealed class AiSocialDraftGeneratorTests
         using var client = new FakeChatClient(_ => Answer(
             """{"title":"Quiz night","teams":"","competition":"","date":"Friday","time":null,"place":"","referee":"","price":"","closing":""}"""));
 
-        Result<string> result = await GenerateAsync(client, "Club quiz Friday 8pm.");
+        Result<string> result = await GenerateAsync(client, new SocialPostBrief(SocialPostType.Event, "Club quiz Friday 8pm."));
 
         Assert.Equal(SocialDraftErrors.Failed, result.Error);
     }
@@ -81,17 +100,63 @@ public sealed class AiSocialDraftGeneratorTests
     {
         using var client = new FakeChatClient(_ => Answer("Quiz on Friday at 8pm!"));
 
-        Result<string> result = await GenerateAsync(client, "Club quiz Friday 8pm.");
+        Result<string> result = await GenerateAsync(client, new SocialPostBrief(SocialPostType.Event, "Club quiz Friday 8pm."));
 
         Assert.Equal(SocialDraftErrors.Failed, result.Error);
     }
+
+    [Theory]
+    [InlineData("Well done to our U13 girls!", true)]
+    [InlineData("Well done to our under-13s. Bring on 2024!", false)]
+    public async Task GenerateAsync_RefusesANumber_TheNotesDoNotGive(string answer, bool isAccepted)
+    {
+        using var client = new FakeChatClient(_ => Answer(answer));
+
+        Result<string> result = await GenerateAsync(client, new SocialPostBrief(SocialPostType.Congratulations, "Under-13 girls won the league"));
+
+        Assert.Equal(isAccepted, result.IsSuccess);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_PutsTheIrishFirst_WithoutRepeatingTheHashtags()
+    {
+        using var client = new FakeChatClient(messages => Answer(
+            messages[0].Text == DraftPrompt.TranslatorSystem ? "Geansaithe nua! 🎉" : "New jerseys! 🎉\n\n#GAA"));
+
+        Result<string> result = await GenerateAsync(client, News with { IncludeIrish = true, Link = "https://example.com" });
+
+        Assert.Equal("New jerseys! 🎉", client.Messages![1].Text);
+        Assert.Equal("Geansaithe nua! 🎉\n\n—\n\nNew jerseys! 🎉\n\n#GAA\n\nhttps://example.com", result.Value);
+    }
+
+    [Theory]
+    [InlineData("Oíche Dé hAoine, 8 i.n.", true)]
+    [InlineData("Oíche Dé hAoine, 9 i.n.", false)]
+    [InlineData("Oíche Dé hAoine", false)]
+    public async Task GenerateAsync_RefusesIrish_WithDifferentNumbers(string irish, bool isAccepted)
+    {
+        using var client = new FakeChatClient(messages => Answer(
+            messages[0].Text == DraftPrompt.TranslatorSystem ? irish : "Friday night, 8pm"));
+
+        Result<string> result = await GenerateAsync(
+            client,
+            new SocialPostBrief(SocialPostType.News, "Open Friday night 8pm", IncludeIrish: true));
+
+        Assert.Equal(isAccepted, result.IsSuccess);
+    }
+
+    [Theory]
+    [InlineData("1. Sean Murphy", true)]
+    [InlineData("1. Seán Ó Murchú", false)]
+    public void KeepsTheFacts_RefusesATranslatedPlayer(string line, bool isKept) =>
+        Assert.Equal(isKept, DraftText.KeepsTheFacts("TEAM NEWS\n\n1. Sean Murphy", $"SCÉALA FOIRNE\n\n{line}"));
 
     [Fact]
     public async Task GenerateAsync_ReportsUnavailable_WhenTheAiCannotBeReached()
     {
         using var client = new FakeChatClient(_ => throw new ClientResultException("Connection refused"));
 
-        Result<string> result = await GenerateAsync(client, "New jerseys are in the club shop.");
+        Result<string> result = await GenerateAsync(client, News);
 
         Assert.Equal(SocialDraftErrors.Unavailable, result.Error);
     }
@@ -101,7 +166,7 @@ public sealed class AiSocialDraftGeneratorTests
     {
         using var client = new FakeChatClient(_ => Answer("unused"));
 
-        Result<string> result = await GenerateAsync(client, "Training", new DraftingOptions { Model = "model" });
+        Result<string> result = await GenerateAsync(client, News, new DraftingOptions { Model = "model" });
 
         Assert.Equal(SocialDraftErrors.NotConfigured, result.Error);
         Assert.Null(client.Messages);
@@ -110,14 +175,18 @@ public sealed class AiSocialDraftGeneratorTests
     private static ChatResponse Answer(string text, ChatFinishReason? finishReason = null) =>
         new(new ChatMessage(ChatRole.Assistant, text)) { FinishReason = finishReason ?? ChatFinishReason.Stop };
 
-    private static Task<Result<string>> GenerateAsync(FakeChatClient client, string brief, DraftingOptions? options = null)
+    private static Task<Result<string>> GenerateAsync(
+        FakeChatClient client,
+        SocialPostBrief brief,
+        DraftingOptions? options = null,
+        SocialChannel channel = SocialChannel.WhatsApp)
     {
         var generator = new AiSocialDraftGenerator(
             client,
             Options.Create(options ?? Configured),
             NullLogger<AiSocialDraftGenerator>.Instance);
 
-        return generator.GenerateAsync(AttemptId, SocialChannel.WhatsApp, brief, TestContext.Current.CancellationToken);
+        return generator.GenerateAsync(AttemptId, channel, brief, TestContext.Current.CancellationToken);
     }
 
     private sealed class FakeChatClient(Func<IList<ChatMessage>, ChatResponse> answer) : IChatClient

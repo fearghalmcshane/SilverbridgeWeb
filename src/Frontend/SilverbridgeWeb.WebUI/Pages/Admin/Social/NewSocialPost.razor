@@ -12,7 +12,7 @@
 <div class="page-container page-container--form new-social-post-page">
     <PageHeader Eyebrow="Social posts"
                 Title="New post"
-                Description="Give the facts in your own words. A draft is written for each channel, and you review it before anything is used." />
+                Description="Give the main points, not finished wording. A draft is written for each channel, and you review it before anything is used." />
 
     @if (_checkingAccess)
     {
@@ -29,9 +29,49 @@
     else
     {
         <div class="new-social-post-form">
-            <MudTextField T="string" @bind-Value="_brief" Label="What do you want to say?" Variant="Variant.Outlined"
-                          Lines="6" MaxLength="MaxBriefLength" Counter="MaxBriefLength" Immediate="true"
-                          HelperText="Include the names, scores, dates and times. The draft should only use what you write here." />
+            <MudSelect T="SocialPostType?" @bind-Value="_type" Label="Type of post" Variant="Variant.Outlined"
+                       ToStringFunc="@(type => type is null ? string.Empty : SocialPostDisplay.LabelFor(type.Value))">
+                @foreach (SocialPostType type in SocialPostDisplay.Types)
+                {
+                    <MudSelectItem T="SocialPostType?" Value="type">@SocialPostDisplay.LabelFor(type)</MudSelectItem>
+                }
+            </MudSelect>
+
+            <div>
+                <MudTextField T="string" @bind-Value="_brief" Label="Points to get across" Variant="Variant.Outlined"
+                              Lines="6" MaxLength="MaxBriefLength" Counter="MaxBriefLength" Immediate="true"
+                              HelperText="Short notes, one per line. Include every name, score, date and time: the draft can't know what isn't here." />
+                @if (_type is not null)
+                {
+                    <div class="new-social-post-form__example">
+                        <strong>Example notes</strong>
+                        <p>@SocialPostDisplay.ExampleFor(_type.Value)</p>
+                    </div>
+                }
+            </div>
+
+            @if (SocialPostDisplay.HasTone(_type))
+            {
+                <MudSelect T="SocialPostTone?" @bind-Value="_tone" Label="Tone (optional)" Variant="Variant.Outlined" Clearable="true"
+                           HelperText="Leave empty for what suits the type of post.">
+                    @foreach (SocialPostTone tone in Enum.GetValues<SocialPostTone>())
+                    {
+                        <MudSelectItem T="SocialPostTone?" Value="tone">@tone.ToString()</MudSelectItem>
+                    }
+                </MudSelect>
+            }
+
+            <MudTextField T="string" @bind-Value="_link" Label="Link to share (optional)" Variant="Variant.Outlined"
+                          InputType="InputType.Url" MaxLength="1000" Immediate="true"
+                          HelperText="Someone else's post or page. It goes under the draft on Facebook and WhatsApp. The AI can't open it, so put what it says in your points." />
+
+            <div>
+                <MudCheckBox T="bool" @bind-Value="_includeIrish" Label="Write it in Irish too" Color="Color.Primary"
+                             UserAttributes="@(new Dictionary<string, object?> { ["aria-describedby"] = "social-irish-help" })" />
+                <MudText id="social-irish-help" Typo="Typo.caption" Color="Color.Secondary">
+                    Irish first, then English. The AI translates it, so ask an Irish speaker to check it.
+                </MudText>
+            </div>
 
             <fieldset>
                 <legend>Where will it be posted?</legend>
@@ -81,7 +121,11 @@
     private const string PhotoError = "We could not read that photo. Try another one, saved as JPG or PNG.";
 
     private readonly HashSet<SocialChannel> _channels = [SocialChannel.Facebook];
+    private SocialPostType? _type;
+    private SocialPostTone? _tone;
     private string? _brief;
+    private string? _link;
+    private bool _includeIrish;
     private string? _altText;
     private byte[]? _jpeg;
     private string? _error;
@@ -90,6 +134,7 @@
     private bool _isBusy;
 
     private bool IsComplete =>
+        _type is not null &&
         !string.IsNullOrWhiteSpace(_brief) &&
         _channels.Count > 0 &&
         (_jpeg is null ? !_channels.Contains(SocialChannel.Instagram) : !string.IsNullOrWhiteSpace(_altText));
@@ -158,7 +203,8 @@
 
         try
         {
-            Guid id = await SocialApiClient.CreateRequestAsync(_brief!, _channels, _jpeg, _altText);
+            SocialPostBrief brief = new(_type!.Value, _brief!, SocialPostDisplay.HasTone(_type) ? _tone : null, _link, _includeIrish);
+            Guid id = await SocialApiClient.CreateRequestAsync(brief, _channels, _jpeg, _altText);
             Navigation.NavigateTo($"/admin/social/{id}");
         }
         catch (HttpRequestException exception)

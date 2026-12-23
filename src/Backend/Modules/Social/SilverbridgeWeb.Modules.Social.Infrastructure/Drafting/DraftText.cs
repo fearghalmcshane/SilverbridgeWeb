@@ -53,6 +53,40 @@ internal static partial class DraftText
     /// <summary>GAA scores such as 2-11, in the order they appear. Parts of dates such as 2026-12-18 are not scores.</summary>
     public static IReadOnlyList<string> Scores(string text) => [.. Score().Matches(text).Select(match => match.Value)];
 
+    /// <summary>
+    /// The draft without the lines that a second language shouldn't repeat: the sign-off, which is Irish already, and
+    /// the hashtags.
+    /// </summary>
+    public static string WithoutEnding(string draft) => string.Join(
+        '\n',
+        draft.ReplaceLineEndings("\n").Split('\n').Where(line => line.Trim() != SignOff && !line.TrimStart().StartsWith('#'))).Trim();
+
+    /// <summary>
+    /// Whether a translation can be trusted with the facts: the same numbers, no more and no fewer, and every numbered
+    /// player's line unchanged.
+    /// </summary>
+    public static bool KeepsTheFacts(string english, string irish)
+    {
+        HashSet<string> irishLines = [.. irish.ReplaceLineEndings("\n").Split('\n').Select(line => line.Trim())];
+
+        return HasOnlyNumbersFrom(english, irish) &&
+            HasOnlyNumbersFrom(irish, english) &&
+            PlayerLine().Matches(english).All(line => irishLines.Contains(line.Value.Trim()));
+    }
+
+    /// <summary>Whether every number in the draft is in the notes. A made-up year, score or time is the easiest mistake to miss.</summary>
+    public static bool HasOnlyNumbersFrom(string notes, string draft)
+    {
+        HashSet<string> known = [.. Number().Matches(notes).Select(match => match.Value)];
+        return Number().Matches(draft).All(match => known.Contains(match.Value));
+    }
+
+    [GeneratedRegex(@"^\d{1,2}\. .+$", RegexOptions.CultureInvariant | RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex PlayerLine();
+
+    [GeneratedRegex(@"[0-9]+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Number();
+
     [GeneratedRegex(@"#\w+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Hashtag();
 

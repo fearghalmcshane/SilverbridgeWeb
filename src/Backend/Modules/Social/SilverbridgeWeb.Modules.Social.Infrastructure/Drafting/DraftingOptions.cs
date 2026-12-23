@@ -18,7 +18,7 @@ internal sealed class DraftingOptions
     public float? Temperature { get; init; }
 
     /// <summary>Reasoning models count their thinking in this, so allow them more than the post needs.</summary>
-    public int MaxOutputTokens { get; init; } = 1000;
+    public int MaxOutputTokens { get; init; } = 4000;
 
     public int IntervalInSeconds { get; init; } = 5;
 

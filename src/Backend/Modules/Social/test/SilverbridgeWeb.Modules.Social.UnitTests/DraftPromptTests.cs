@@ -5,40 +5,46 @@ namespace SilverbridgeWeb.Modules.Social.UnitTests;
 
 public sealed class DraftPromptTests
 {
-    [Theory]
-    [InlineData("Seniors v Ballymacnab, Sunday at 2.30pm in Silverbridge.", "Upcoming")]
-    [InlineData("Club quiz Friday 8pm in the clubrooms, £5 a head.", "Upcoming")]
-    [InlineData("Minors play Dromintee Wednesday, throw-in 7:00, away.", "Upcoming")]
-    [InlineData("Seniors beat Ballymacnab 2-11 to 1-09 on Sunday at 2.30pm.", "Result")]
-    [InlineData("Training at 7pm tonight is cancelled because of the weather.", "CalledOff")]
-    [InlineData("New jerseys are in the club shop.", "General")]
-    [InlineData("The replay after Silverbridge 1-10 Ballymacnab 1-10 is postponed.", "CalledOff")]
-    [InlineData("Club quiz on 2026-12-18 at 8pm.", "Upcoming")]
-    [InlineData("Club quiz on 18-12-2026 at 8pm.", "Upcoming")]
-    [InlineData("Sad news: John Murphy died yesterday. Funeral Monday at 11am.", "SadNews")]
-    [InlineData("Our condolences to the family.", "SadNews")]
-    public void Classify_PicksTheKindOfPost(string brief, string expected) =>
-        Assert.Equal(expected, DraftPrompt.Classify(brief).ToString());
-
     [Fact]
-    public void User_AddsTheCheck_ExceptForUpcomingPosts()
+    public void User_AsksForFreshWording_WithExamplesAndTone_ForAGreeting()
     {
-        string general = DraftPrompt.User(BriefKind.General, SocialChannel.WhatsApp, "New jerseys are in.");
-        string upcoming = DraftPrompt.User(BriefKind.Upcoming, SocialChannel.WhatsApp, "Quiz at 8pm.");
+        string prompt = DraftPrompt.User(
+            SocialChannel.WhatsApp,
+            new SocialPostBrief(SocialPostType.Greeting, "Happy Christmas. Remember those who died this year.", SocialPostTone.Happy));
 
-        Assert.Contains("WhatsApp message", general, StringComparison.Ordinal);
-        Assert.EndsWith("nothing else was added.", general, StringComparison.Ordinal);
-        Assert.Contains("as JSON", upcoming, StringComparison.Ordinal);
-        Assert.EndsWith("Brief:\nQuiz at 8pm.", upcoming, StringComparison.Ordinal);
-        Assert.True(DraftPrompt.IsLaidOut(BriefKind.Result));
+        Assert.Contains("in your own words", prompt, StringComparison.Ordinal);
+        Assert.Contains("Examples of the style", prompt, StringComparison.Ordinal);
+        Assert.Contains("WhatsApp message", prompt, StringComparison.Ordinal);
+        Assert.Contains("Tone: happy", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("Someone else's post", prompt, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void User_UsesTheSadNewsInstruction_OnEveryChannel()
+    [Theory]
+    [InlineData(SocialPostType.Bereavement)]
+    [InlineData(SocialPostType.Cancellation)]
+    public void User_KeepsBadNewsPlain_WhateverTheToneAndChannel(SocialPostType type)
     {
-        string prompt = DraftPrompt.User(BriefKind.SadNews, SocialChannel.Instagram, "Funeral on Monday.");
+        string prompt = DraftPrompt.User(SocialChannel.Instagram, new SocialPostBrief(type, "Funeral on Monday.", SocialPostTone.Excited));
 
         Assert.Contains("no emoji, no hashtags", prompt, StringComparison.Ordinal);
         Assert.DoesNotContain("Instagram", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("Tone:", prompt, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void User_NeverGivesTheAiTheLink()
+    {
+        string prompt = DraftPrompt.User(
+            SocialChannel.Facebook,
+            new SocialPostBrief(SocialPostType.News, "Blood drive in the hall.", Link: "https://example.com/post"));
+
+        Assert.Contains("Someone else's post is shown", prompt, StringComparison.Ordinal);
+        Assert.DoesNotContain("example.com", prompt, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Seniors beat Ballymacnab 2-11 to 1-09.", SocialPostType.Result)]
+    [InlineData("Great win for the seniors on Sunday.", SocialPostType.News)]
+    public void TypeFor_WritesAResultWithoutScores_AsNews(string points, SocialPostType expected) =>
+        Assert.Equal(expected, DraftPrompt.TypeFor(new SocialPostBrief(SocialPostType.Result, points)));
 }
