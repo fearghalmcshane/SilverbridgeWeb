@@ -17,7 +17,8 @@ in `src/Aspire/SilverbridgeWeb.ServiceDefaults`. Docker must be running.
 | `postgres` | PostgreSQL container with a data volume (deployed sites use a Dokploy database service) | pgAdmin on **http://localhost:5050** (fixed host port) |
 | `silverbridgeDb` | the single database; every module has its own schema in it | connection string `ConnectionStrings:silverbridgeDb` |
 | `storage` | Azurite emulator with a data volume (deployed sites use an Azure Storage account) | blob endpoint on fixed host port **10000** |
-| `newsMedia` | blob container `news-media` (news images, anonymous blob read) | API client registered with `AddAzureBlobContainerClient("newsMedia")` |
+| `newsMedia` | blob container `news-media` (news images, anonymous blob read) | API client registered with `AddKeyedAzureBlobContainerClient("newsMedia")`, and again without a key for News |
+| `coachingFiles` | blob container `coaching-files` (coaches' files, private) | keyed `BlobContainerClient`; optional when deployed |
 | `redis` | Redis with a data volume | distributed cache |
 | `silverbridgeweb-migrator` | `src/Backend/SilverbridgeWeb.Migrator` — applies every module's EF migrations, backfills Clerk users, then **exits** | a "Finished" state is success |
 | `silverbridgeweb-api` | `src/Backend/API/SilverbridgeWeb.Api` — private; waits for redis and for the migrator to complete | `/health`; OpenAPI + Scalar in Development |

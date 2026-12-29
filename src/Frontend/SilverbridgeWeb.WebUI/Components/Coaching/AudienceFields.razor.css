@@ -1,0 +1,14 @@
+.audience-fields {
+    border: 0;
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.audience-fields legend {
+    font-weight: 600;
+    margin-bottom: .5rem;
+}

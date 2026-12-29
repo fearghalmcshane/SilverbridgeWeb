@@ -19,7 +19,7 @@ Owns the club's user records, roles and permissions. Users are created and updat
 | Entity | Key fields | Invariants / behaviour | Domain events raised |
 |---|---|---|---|
 | [`User`](../../src/Backend/Modules/Users/SilverbridgeWeb.Modules.Users.Domain/Users/User.cs) | `Id`, `Email` (unique), `FirstName`, `LastName`, `IdentityId` (Clerk user id, unique), `Roles` | `Create` assigns the `Member` role. `AssignRole` does nothing if the role is already held. `RemoveRole` fails with `Users.RoleNotAssigned` if the user does not hold the role. `Update` raises an event only when a name actually changes. | `UserRegisteredDomainEvent`, `UserProfileUpdatedDomainEvent` |
-| [`Role`](../../src/Backend/Modules/Users/SilverbridgeWeb.Modules.Users.Domain/Users/Role.cs) | `Name` (PK) | Seeded: `Administrator`, `Booking Administrator`, `Communications Officer`, `Treasurer`, `Member` | None |
+| [`Role`](../../src/Backend/Modules/Users/SilverbridgeWeb.Modules.Users.Domain/Users/Role.cs) | `Name` (PK) | Seeded: `Administrator`, `Booking Administrator`, `Communications Officer`, `Treasurer`, `Coach`, `Coaching Officer`, `Member` | None |
 | [`Permission`](../../src/Backend/Modules/Users/SilverbridgeWeb.Modules.Users.Domain/Users/Permission.cs) | `Code` (PK) | The seeded list of **every** permission code used by every module | None |
 
 Role-to-permission seed data is in [`PermissionConfiguration.cs`](../../src/Backend/Modules/Users/SilverbridgeWeb.Modules.Users.Infrastructure/Users/PermissionConfiguration.cs):
@@ -30,6 +30,8 @@ Role-to-permission seed data is in [`PermissionConfiguration.cs`](../../src/Back
 | Communications Officer | `news:*` |
 | Booking Administrator | `bookings:*` and `users:read` |
 | Treasurer | `payments:*` |
+| Coach | `coaching:read`, `coaching:write` |
+| Coaching Officer | `coaching:*` and `users:coaches:manage` |
 | Administrator | Everything |
 
 ## Endpoints
@@ -43,6 +45,9 @@ Role-to-permission seed data is in [`PermissionConfiguration.cs`](../../src/Back
 | GET | `users/permissions` | `RequireAuthorization()` | None. Returns the caller's `permission` claims. | `Users` |
 | POST | `users/{userId:guid}/roles` | `users:roles:update` | `AssignRoleCommand` → 204 | `Users` |
 | DELETE | `users/{userId:guid}/roles/{roleName}` | `users:roles:update` | `RemoveRoleCommand` → 204 | `Users` |
+| GET | `users/coaches?search=` | `users:coaches:manage` | `GetCoachesQuery` → the coaches, or with a search of 2 or more characters up to 20 matching users | `Users` |
+| PUT | `users/coaches/{userId:guid}` | `users:coaches:manage` | `AssignRoleCommand`, always with the Coach role → 204 | `Users` |
+| DELETE | `users/coaches/{userId:guid}` | `users:coaches:manage` | `RemoveRoleCommand`, always with the Coach role → 204 | `Users` |
 | POST | `users/webhooks/clerk` | `AllowAnonymous`. Verified with a Svix signature. | `SyncUserFromClerkCommand` for `user.created` and `user.updated`. Other event types get 200 and are ignored. | `Users` |
 
 Sources: [`Presentation/Users`](../../src/Backend/Modules/Users/SilverbridgeWeb.Modules.Users.Presentation/Users). The Clerk webhook ([`ClerkWebhook.cs`](../../src/Backend/Modules/Users/SilverbridgeWeb.Modules.Users.Presentation/Users/ClerkWebhook.cs)) accepts bodies up to 1 MiB and returns 401 when verification fails. Its public route is the WebUI relay `/webhooks/clerk` ([`ClerkWebhookRelay`](../../src/Frontend/SilverbridgeWeb.WebUI/Services/Webhooks/ClerkWebhookRelay.cs)).
@@ -55,6 +60,7 @@ Sources: [`Presentation/Users`](../../src/Backend/Modules/Users/SilverbridgeWeb.
 - **Queries** (Dapper SQL on `users.*`):
   - `GetUserQuery`.
   - `GetUsersQuery`: searches name and email, and returns one page (1–100 users) with each user's roles.
+  - `GetCoachesQuery`: for the Coaching Officer, who can't see the full user list or other roles.
   - `GetUserRolesQuery`: returns NotFound if the user has no roles.
   - `GetUserPermissionsQuery(IdentityId)`: returns the user id, display name and the distinct permission codes. It is used by the claims transformation.
 
@@ -86,6 +92,7 @@ None. The inbox job is registered, but Presentation has no integration event han
   | `20260809200114_AddBookingUpdatePermission` | Adds a booking permission |
   | `20260809205324_AddBookingDeletePermission` | Adds a booking permission |
   | `20261029161621_AddPaymentsPermissions` | Adds the payments permissions |
+  | `20261229201249_AddCoachingRolesAndPermissions` | Adds the Coach and Coaching Officer roles and their permissions |
 
   New permissions and roles for **any** module are added by a Users migration.
 
@@ -111,6 +118,8 @@ Clerk. See [docs/integrations/clerk.md](../integrations/clerk.md).
 [`UsersApiClient`](../../src/Frontend/SilverbridgeWeb.WebUI/Services/ApiClients/UsersApiClient.cs) calls `GET users`, `GET users/profile`, `GET users/roles`, `GET users/permissions`, `POST users/{id}/roles` and `DELETE users/{id}/roles/{role}`.
 
 `/admin/users` (`Pages/Admin/UserManagement.razor`) lists users, searches them by name or email, and changes their roles. `Member` is not offered there, because an account with no role cannot use the API. Administrators cannot remove their own `Administrator` role on the page; the API does not enforce this.
+
+`/coaching/coaches` lets the Coaching Officer add and remove coaches. The role is fixed in the endpoint, so it can't be used to give any other role.
 
 ## Tests
 

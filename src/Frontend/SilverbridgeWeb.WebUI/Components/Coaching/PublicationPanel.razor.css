@@ -1,0 +1,25 @@
+.publication-panel {
+    border-block: 1px solid var(--mud-palette-divider);
+    display: grid;
+    gap: .75rem;
+    margin-block: 1.25rem;
+    padding-block: 1rem;
+}
+
+.publication-panel p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .75rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.publication-panel p span {
+    color: var(--mud-palette-text-secondary);
+}
+
+.publication-panel__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}

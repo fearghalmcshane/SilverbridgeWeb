@@ -1,0 +1,20 @@
+.resource-page {
+    padding-block: 2rem 4rem;
+}
+
+.resource-page__back {
+    color: var(--mud-palette-primary);
+    display: inline-block;
+    margin-top: .75rem;
+}
+
+.resource-page__audience {
+    color: var(--mud-palette-text-secondary);
+    margin: 0 0 1.25rem;
+}
+
+.resource-page ::deep .mud-button-root {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-transform: none;
+}

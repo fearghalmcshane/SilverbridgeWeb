@@ -33,6 +33,18 @@
   <Folder Name="/src/Backend/Modules/Attendance/test/">
     <Project Path="src/Backend/Modules/Attendance/test/SilverbridgeWeb.Modules.Attendance.ArchitectureTests/SilverbridgeWeb.Modules.Attendance.ArchitectureTests.csproj" Id="2007494e-d041-4745-8d16-afea885cef43" />
   </Folder>
+  <Folder Name="/src/Backend/Modules/Coaching/">
+    <Project Path="src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Application/SilverbridgeWeb.Modules.Coaching.Application.csproj" />
+    <Project Path="src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Domain/SilverbridgeWeb.Modules.Coaching.Domain.csproj" />
+    <Project Path="src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Infrastructure/SilverbridgeWeb.Modules.Coaching.Infrastructure.csproj" />
+    <Project Path="src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.IntegrationEvents/SilverbridgeWeb.Modules.Coaching.IntegrationEvents.csproj" />
+    <Project Path="src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Presentation/SilverbridgeWeb.Modules.Coaching.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Backend/Modules/Coaching/test/">
+    <Project Path="src/Backend/Modules/Coaching/test/SilverbridgeWeb.Modules.Coaching.ArchitectureTests/SilverbridgeWeb.Modules.Coaching.ArchitectureTests.csproj" />
+    <Project Path="src/Backend/Modules/Coaching/test/SilverbridgeWeb.Modules.Coaching.IntegrationTests/SilverbridgeWeb.Modules.Coaching.IntegrationTests.csproj" />
+    <Project Path="src/Backend/Modules/Coaching/test/SilverbridgeWeb.Modules.Coaching.UnitTests/SilverbridgeWeb.Modules.Coaching.UnitTests.csproj" />
+  </Folder>
   <Folder Name="/src/Backend/Modules/Events/">
     <Project Path="src/Backend/Modules/Events/SilverbridgeWeb.Modules.Events.Application/SilverbridgeWeb.Modules.Events.Application.csproj" />
     <Project Path="src/Backend/Modules/Events/SilverbridgeWeb.Modules.Events.Domain/SilverbridgeWeb.Modules.Events.Domain.csproj" />

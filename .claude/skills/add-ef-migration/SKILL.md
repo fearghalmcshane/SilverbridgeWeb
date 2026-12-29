@@ -11,6 +11,7 @@ Each module with a database owns one DbContext, one PostgreSQL schema and its ow
 |---|---|---|
 | Attendance | `AttendanceDbContext` | `src/Backend/Modules/Attendance/SilverbridgeWeb.Modules.Attendance.Infrastructure/Database/Migrations` |
 | Bookings | `BookingsDbContext` | `src/Backend/Modules/Bookings/SilverbridgeWeb.Modules.Bookings.Infrastructure/Database/Migrations` |
+| Coaching | `CoachingDbContext` | `src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Infrastructure/Database/Migrations` |
 | Events | `EventsDbContext` | `src/Backend/Modules/Events/SilverbridgeWeb.Modules.Events.Infrastructure/Database/Migrations` |
 | Matches | `MatchesDbContext` | `src/Backend/Modules/Matches/SilverbridgeWeb.Modules.Matches.Infrastructure/Database/Migrations` |
 | News | `NewsDbContext` | `src/Backend/Modules/News/SilverbridgeWeb.Modules.News.Infrastructure/Database/Migrations` |
@@ -100,7 +101,7 @@ dotnet ef migrations has-pending-model-changes --project src/Backend/Modules/<Mo
 # Optional: inspect the SQL
 dotnet ef migrations script --idempotent --project src/Backend/Modules/<Module>/SilverbridgeWeb.Modules.<Module>.Infrastructure --startup-project src/Backend/SilverbridgeWeb.Migrator --context <Module>DbContext -- --environment Production
 # Modules with Testcontainers integration tests apply all migrations to a real PostgreSQL (Docker must be running):
-dotnet test --project src/Backend/Modules/<Matches|News|Payments|Social|Users>/test/SilverbridgeWeb.Modules.<Module>.IntegrationTests
+dotnet test --project src/Backend/Modules/<Coaching|Matches|News|Payments|Social|Users>/test/SilverbridgeWeb.Modules.<Module>.IntegrationTests
 ```
 
 Locally end to end: `aspire start`, then `aspire logs silverbridgeweb-migrator` should show `Migration complete for <Module>DbContext.`

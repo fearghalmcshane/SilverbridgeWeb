@@ -14,4 +14,8 @@ internal static class AppPermissions
     public const string ReadSocialPosts = "social:read";
     public const string WriteSocialPosts = "social:write";
     public const string ApproveSocialPosts = "social:approve";
+    public const string ReadCoachingLibrary = "coaching:read";
+    public const string WriteCoachingLibrary = "coaching:write";
+    public const string ManageCoachingLibrary = "coaching:manage";
+    public const string ManageCoaches = "users:coaches:manage";
 }

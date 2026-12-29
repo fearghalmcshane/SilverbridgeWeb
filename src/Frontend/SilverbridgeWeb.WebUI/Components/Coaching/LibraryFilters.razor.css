@@ -1,0 +1,56 @@
+.library-filters {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.5rem;
+}
+
+.library-views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.library-views button {
+    background: transparent;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: 2rem;
+    color: var(--mud-palette-text-primary);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    min-height: 2.75rem;
+    padding: .375rem 1.125rem;
+}
+
+.library-views button[aria-pressed="true"] {
+    background: var(--mud-palette-primary);
+    border-color: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+}
+
+.library-filters__fields {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+/* The search takes two of the four columns, so the drill filters fill two rows exactly. */
+@media (min-width: 900px) {
+    .library-filters__fields {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .library-filters__fields > ::deep :first-child {
+        grid-column: span 2;
+    }
+}
+
+@media (max-width: 599px) {
+    .library-filters__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .library-filters__fields > ::deep :first-child {
+        grid-column: span 2;
+    }
+}

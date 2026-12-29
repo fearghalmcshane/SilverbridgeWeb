@@ -1,0 +1,129 @@
+@page "/coaching/coaches"
+@attribute [Authorize]
+@inherits CoachingPage
+@inject ISnackbar Snackbar
+
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Authorization
+
+<PageTitle>Coaches - Silverbridge Harps GAC</PageTitle>
+
+<div class="page-container page-container--form coaches-page">
+    <PageHeader Eyebrow="Coaching" Title="Coaches" Description="Coaches can see the drills and resources, and add their own." />
+
+    <CoachingState State="State" OnRetry="ReloadAsync">
+        <div class="coaches-search">
+            <MudTextField T="string" Value="_search" ValueChanged="SearchAsync" Label="Add a coach" Variant="Variant.Outlined"
+                          DebounceInterval="300" Clearable="true" MaxLength="200" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search"
+                          HelperText="Type part of their name or email. They need to have signed up on the website first." />
+        </div>
+
+        @if (_error is not null)
+        {
+            <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>
+        }
+
+        <h2 role="status">@ListTitle</h2>
+
+        @if (_people.Count == 0)
+        {
+            <p>@(IsSearching ? "Nobody matches. Check the spelling, or ask them to sign up on the website first." : "Search above to add the first one.")</p>
+        }
+        else
+        {
+            <ul class="coaches-list">
+                @foreach (CoachSummary person in _people)
+                {
+                    <li @key="person.Id">
+                        <div>
+                            <strong>@person.DisplayName</strong>
+                            <span>@person.Email</span>
+                        </div>
+                        <MudButton Variant="@(person.IsCoach ? Variant.Text : Variant.Filled)" Color="@(person.IsCoach ? Color.Error : Color.Primary)"
+                                   Disabled="_isBusy" aria-label="@(person.IsCoach ? $"Remove {person.DisplayName} as a coach" : $"Make {person.DisplayName} a coach")"
+                                   OnClick="@(() => ChangeAsync(person))">
+                            @(person.IsCoach ? "Remove" : "Make a coach")
+                        </MudButton>
+                    </li>
+                }
+            </ul>
+        }
+    </CoachingState>
+</div>
+
+@code {
+    private IReadOnlyList<CoachSummary> _people = [];
+    private string? _search;
+    private string? _error;
+    private bool _isBusy;
+    private int _loadVersion;
+
+    private string ListTitle => this switch
+    {
+        { IsSearching: true } => "People found",
+        { _people.Count: 1 } => "1 coach",
+        _ => $"{_people.Count} coaches"
+    };
+
+    protected override string RequiredPermission => AppPermissions.ManageCoaches;
+
+    /// <summary>The API needs two characters, so that it finds a person rather than listing every member.</summary>
+    private bool IsSearching => _search?.Trim().Length >= 2;
+
+    protected override async Task<bool> LoadAsync()
+    {
+        int version = ++_loadVersion;
+        IReadOnlyList<CoachSummary> people = await UsersApiClient.GetCoachesAsync(IsSearching ? _search : null);
+
+        // A slower, earlier search must not replace the results of a later one.
+        if (version == _loadVersion)
+        {
+            _people = people;
+        }
+
+        return true;
+    }
+
+    private Task SearchAsync(string? search)
+    {
+        _search = search;
+        return RunAsync(LoadAsync);
+    }
+
+    private async Task ChangeAsync(CoachSummary person)
+    {
+        _isBusy = true;
+
+        await RunAsync(async () =>
+        {
+            if (person.IsCoach)
+            {
+                await UsersApiClient.RemoveCoachAsync(person.Id);
+            }
+            else
+            {
+                await UsersApiClient.AddCoachAsync(person.Id);
+            }
+
+            Snackbar.Add($"{person.DisplayName} {(person.IsCoach ? "is no longer a coach" : "is now a coach")}.", Severity.Success);
+            await LoadAsync();
+        });
+
+        _isBusy = false;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _error = null;
+
+        try
+        {
+            await action();
+        }
+        catch (HttpRequestException)
+        {
+            _error = "That didn't work. Refresh the page to see who is a coach now, then try again.";
+        }
+    }
+}

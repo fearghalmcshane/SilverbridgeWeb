@@ -1,6 +1,6 @@
-# Blob storage (news media)
+# Blob storage (news media and coaching files)
 
-News article images and videos are stored in Azure Blob Storage and served to browsers directly by URL.
+News article images and videos are stored in Azure Blob Storage and served to browsers directly by URL. Coaches' files are in a separate, private container: see [Coaching files](#coaching-files). The rest of this page is about news media.
 
 ## Resources
 
@@ -12,7 +12,7 @@ Defined in [AppHost Program.cs](../../src/Aspire/SilverbridgeWeb.AppHost/Program
 
 ## API wiring
 
-[API Program.cs](../../src/Backend/API/SilverbridgeWeb.Api/Program.cs) calls `builder.AddAzureBlobContainerClient("newsMedia")`, which registers a `BlobContainerClient` for the container. This happens in the API rather than in `AddNewsModule` because the Aspire client integration extends `IHostApplicationBuilder`. It resolves the container-scoped connection string for both Azurite and Azure Storage.
+[API Program.cs](../../src/Backend/API/SilverbridgeWeb.Api/Program.cs) calls `builder.AddKeyedAzureBlobContainerClient("newsMedia")`, then registers that client again without a key, which is the one News uses. The order matters: Aspire's keyed registration also adds a null client without a key, so a new container must be added above that line. This happens in the API rather than in `AddNewsModule` because the Aspire client integration extends `IHostApplicationBuilder`. It resolves the container-scoped connection string for both Azurite and Azure Storage.
 
 News infrastructure ([FileStorage/](../../src/Backend/Modules/News/SilverbridgeWeb.Modules.News.Infrastructure/FileStorage)):
 
@@ -29,6 +29,14 @@ News infrastructure ([FileStorage/](../../src/Backend/Modules/News/SilverbridgeW
 - if `AddArticleMediaCommand` fails after upload, the blob is deleted
 
 The WebUI's `NewsApiClient` has a 5-minute timeout and opts out of the standard resilience handler, because a streamed upload can't be retried safely.
+
+## Coaching files
+
+The [Coaching module](../modules/coaching.md) keeps its files in the **private** container `coaching-files` (connection name `coachingFiles`), which can be in the same storage account.
+
+- [API Program.cs](../../src/Backend/API/SilverbridgeWeb.Api/Program.cs) registers it as a **keyed** `BlobContainerClient`, so it can't be confused with the news container, and only when the connection string has a value.
+- `CoachingFilesContainerInitializer` creates the container if it is missing, and removes public access if someone has turned it on.
+- The API streams a file after checking that the person may see it, and the WebUI passes it on at `/coaching/files/{id}`. The blob name and URL never leave the API.
 
 ## Local development
 

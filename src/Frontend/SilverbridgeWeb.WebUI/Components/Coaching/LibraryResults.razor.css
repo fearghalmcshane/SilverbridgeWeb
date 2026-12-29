@@ -1,0 +1,25 @@
+/* Keeps its height so the list doesn't jump while filtering. */
+.library-progress {
+    height: .25rem;
+    margin-block: .75rem;
+}
+
+.library-count {
+    color: var(--mud-palette-text-secondary);
+    margin: 0 0 .75rem;
+}
+
+.library-list {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.library-pages {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.5rem;
+}

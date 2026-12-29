@@ -1,4 +1,5 @@
-﻿using Scalar.AspNetCore;
+﻿using Azure.Storage.Blobs;
+using Scalar.AspNetCore;
 using SilverbridgeWeb.Api.Extensions;
 using SilverbridgeWeb.Api.Middleware;
 using SilverbridgeWeb.Common.Application;
@@ -6,6 +7,7 @@ using SilverbridgeWeb.Common.Infrastructure;
 using SilverbridgeWeb.Common.Presentation.Endpoints;
 using SilverbridgeWeb.Modules.Attendance.Infrastructure;
 using SilverbridgeWeb.Modules.Bookings.Infrastructure;
+using SilverbridgeWeb.Modules.Coaching.Infrastructure;
 using SilverbridgeWeb.Modules.Events.Infrastructure;
 using SilverbridgeWeb.Modules.Foireann.Infrastructure;
 using SilverbridgeWeb.Modules.News.Infrastructure;
@@ -32,7 +34,8 @@ builder.Services.AddApplication([
     SilverbridgeWeb.Modules.News.Application.AssemblyReference.Assembly,
     SilverbridgeWeb.Modules.Matches.Application.AssemblyReference.Assembly,
     SilverbridgeWeb.Modules.Payments.Application.AssemblyReference.Assembly,
-    SilverbridgeWeb.Modules.Social.Application.AssemblyReference.Assembly]);
+    SilverbridgeWeb.Modules.Social.Application.AssemblyReference.Assembly,
+    SilverbridgeWeb.Modules.Coaching.Application.AssemblyReference.Assembly]);
 
 builder.Services.AddInfrastructure(
     builder.Configuration.GetConnectionString("silverbridgeDb")!,
@@ -44,7 +47,18 @@ builder.Configuration.AddModuleConfiguration(["events", "users", "ticketing", "a
 
 // Registered here rather than in AddNewsModule because the Aspire client integration extends
 // IHostApplicationBuilder, resolving the container-scoped connection string for both Azurite and managed identity.
-builder.AddAzureBlobContainerClient("newsMedia");
+builder.AddKeyedAzureBlobContainerClient("newsMedia");
+
+// The coaches' private files. Keyed, so neither module can pick up the other's container. A site without the connection
+// string still runs, and a storage problem only affects coaching files, so it isn't part of the API's health.
+if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(CoachingModule.FilesConnectionName)))
+{
+    builder.AddKeyedAzureBlobContainerClient(CoachingModule.FilesConnectionName, settings => settings.DisableHealthChecks = true);
+}
+
+// The News module uses the client without a key. This must come last: each keyed registration above also adds a client
+// without a key that is always null, which is why newsMedia is keyed too instead of using AddAzureBlobContainerClient.
+builder.Services.AddSingleton(services => services.GetRequiredKeyedService<BlobContainerClient>("newsMedia"));
 
 builder.Services.AddEventsModule(builder.Configuration);
 builder.Services.AddUsersModule(builder.Configuration);
@@ -56,6 +70,7 @@ builder.Services.AddNewsModule(builder.Configuration);
 builder.Services.AddMatchesModule(builder.Configuration);
 builder.Services.AddPaymentsModule(builder.Configuration);
 builder.Services.AddSocialModule(builder.Configuration);
+builder.Services.AddCoachingModule(builder.Configuration);
 
 builder.Services.AddCors();
 builder.Services.AddOpenApi();

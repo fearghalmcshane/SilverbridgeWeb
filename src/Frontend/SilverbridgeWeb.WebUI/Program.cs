@@ -13,6 +13,7 @@ using MudBlazor.Services;
 using SilverbridgeWeb.WebUI;
 using SilverbridgeWeb.WebUI.Authentication;
 using SilverbridgeWeb.WebUI.Services.ApiClients;
+using SilverbridgeWeb.WebUI.Services.Coaching;
 using SilverbridgeWeb.WebUI.Services.Documents;
 using SilverbridgeWeb.WebUI.Services.ScoreConnect;
 using SilverbridgeWeb.WebUI.Services.Site;
@@ -89,6 +90,17 @@ builder.Services.AddHttpClient<NewsApiClient>(client =>
 .AddHttpMessageHandler<AuthorizationHandler>()
 .RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
+
+#pragma warning disable EXTEXP0001 // A retried upload would add the same resource twice.
+builder.Services.AddHttpClient<CoachingApiClient>(client =>
+{
+    client.BaseAddress = new("https+http://silverbridgeweb-api/");
+    client.Timeout = TimeSpan.FromMinutes(5);
+})
+.AddHttpMessageHandler<AuthorizationHandler>()
+.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+builder.Services.AddScoped<CoachingFilters>();
 
 builder.Services.AddHttpClient<UsersApiClient>(client =>
 {
@@ -220,5 +232,6 @@ app.MapPost(ClerkWebhookRelay.PublicPath, async (
 TeamTallyWebhookRelay.MapEndpoint(app);
 StripeWebhookRelay.MapEndpoint(app);
 app.MapClubDocumentEndpoints();
+app.MapCoachingFileEndpoints();
 
 await app.RunAsync().ConfigureAwait(false);

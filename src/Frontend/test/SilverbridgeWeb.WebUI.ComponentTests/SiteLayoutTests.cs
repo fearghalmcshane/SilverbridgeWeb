@@ -53,6 +53,19 @@ public sealed class SiteLayoutTests : IAsyncDisposable
         cut.FindAll("a[href^='/admin/']").Should().HaveCount(expectedLinks);
     }
 
+    [Theory]
+    [InlineData("Administrator", 3)]
+    [InlineData("Coaching Officer", 3)]
+    [InlineData("Coach", 2)]
+    [InlineData("Member", 0)]
+    public void DrawerShowsTheCoachingLinksForTheRole(string role, int expectedLinks)
+    {
+        IRenderedComponent<NavMenu> cut = _context.Render<NavMenu>(parameters => parameters
+            .Add(menu => menu.Roles, [role]));
+
+        cut.FindAll("a[href^='/coaching/']").Should().HaveCount(expectedLinks);
+    }
+
     [Fact]
     public void DesktopNavMarksAdminOnPagesBelowAnAdminLink()
     {

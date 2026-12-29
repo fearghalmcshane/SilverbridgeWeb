@@ -1,0 +1,63 @@
+@page "/coaching/resources/{Id:guid}"
+@attribute [Authorize]
+@inherits CoachingPage
+
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<PageTitle>@(_resource?.Content.Title ?? "Resource") - Silverbridge Harps GAC</PageTitle>
+
+<div class="page-container page-container--form resource-page">
+    <PageHeader Eyebrow="@(_resource is null ? "Resources" : CoachingDisplay.LabelFor(_resource.Content.Category))"
+                Title="@(_resource?.Content.Title ?? "Resource")" Description="@_resource?.Content.Summary" />
+    <a class="resource-page__back" href="/coaching/resources">Back to resources</a>
+
+    <CoachingState State="State" OnRetry="ReloadAsync" BackHref="/coaching/resources">
+        @if (_resource is not null)
+        {
+            <PublicationPanel Type="LibraryItemType.Resource" Id="_resource.Id" Publication="_resource.Publication"
+                              EditHref="@($"/coaching/resources/{_resource.Id}/edit")" ListHref="/coaching/resources" OnChanged="ReloadAsync" />
+
+            <p class="resource-page__audience">
+                Suits: @CoachingDisplay.AgesLabel(_resource.Content.Audience.MinAge, _resource.Content.Audience.MaxAge),
+                @CoachingDisplay.LabelFor(_resource.Content.Audience.Group).ToLowerInvariant().
+                @CoachingDisplay.LabelFor(_resource.Content.Audience.Code).
+            </p>
+
+            @switch (_resource.Kind)
+            {
+                case ResourceKind.Guide:
+                    <GuideText Markdown="@_resource.Content.Body" />
+                    break;
+                case ResourceKind.Link:
+                    <MudButton Href="@_resource.Content.Link" Target="_blank" rel="noopener noreferrer" Variant="Variant.Filled" Color="Color.Primary"
+                               EndIcon="@Icons.Material.Filled.OpenInNew">
+                        Open @LinkHost
+                    </MudButton>
+                    break;
+                default:
+                    <MudButton Href="@CoachingFileEndpoints.UrlFor(_resource.Id)" Target="_blank" Variant="Variant.Filled" Color="Color.Primary"
+                               StartIcon="@Icons.Material.Outlined.Description">
+                        Open @_resource.FileName (@CoachingDisplay.FileSizeLabel(_resource.FileSizeInBytes ?? 0))
+                    </MudButton>
+                    break;
+            }
+        }
+    </CoachingState>
+</div>
+
+@code {
+    private ResourceDetails? _resource;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    private string LinkHost => Uri.TryCreate(_resource?.Content.Link, UriKind.Absolute, out Uri? uri) ? uri.Host : "link";
+
+    protected override async Task<bool> LoadAsync()
+    {
+        _resource = await CoachingApiClient.GetResourceAsync(Id);
+        return _resource is not null;
+    }
+}

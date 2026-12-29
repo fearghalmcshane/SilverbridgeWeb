@@ -6,7 +6,8 @@ name: Deploy to Dokploy
 # Each GitHub environment (development, production) needs:
 #   Secrets:   DOKPLOY_API_KEY, ASPIRE_SILVERBRIDGEDB_CONNECTION_STRING, ASPIRE_NEWSMEDIA_CONNECTION_STRING,
 #              ASPIRE_REDIS_PASSWORD, plus the ASPIRE_CLERK_*, ASPIRE_FOIREANN_*, ASPIRE_STRIPE_* and
-#              ASPIRE_TEAM_TALLY_* secrets. Optional: ASPIRE_SOCIAL_AI_API_KEY.
+#              ASPIRE_TEAM_TALLY_* secrets. Optional: ASPIRE_SOCIAL_AI_API_KEY,
+#              ASPIRE_COACHINGFILES_CONNECTION_STRING.
 #   Variables: DOKPLOY_URL, DOKPLOY_COMPOSE_ID, SITE_DOMAIN, TEST_SITE (true/false),
 #              CLERK_BACKFILL_ON_STARTUP (true/false). Optional: SOCIAL_AI_MODEL, CONTACT_EMAIL.
 # See docs/deployment.md.
@@ -63,6 +64,7 @@ jobs:
           CLERK_BACKFILL_ON_STARTUP: ${{ vars.CLERK_BACKFILL_ON_STARTUP || 'false' }}
           SILVERBRIDGEDB: ${{ secrets.ASPIRE_SILVERBRIDGEDB_CONNECTION_STRING }}
           NEWSMEDIA: ${{ secrets.ASPIRE_NEWSMEDIA_CONNECTION_STRING }}
+          COACHINGFILES: ${{ secrets.ASPIRE_COACHINGFILES_CONNECTION_STRING }}
           REDIS_PASSWORD: ${{ secrets.ASPIRE_REDIS_PASSWORD }}
           CLERK_AUTHORITY: ${{ secrets.ASPIRE_CLERK_AUTHORITY }}
           CLERK_API_KEY: ${{ secrets.ASPIRE_CLERK_API_KEY }}
@@ -108,7 +110,8 @@ jobs:
 
           # Optional: without both SOCIAL_AI values, social posts are written by hand instead of drafted by OpenAI.
           # Without CONTACT_EMAIL, the contact page only offers the social channels.
-          for name in SOCIAL_AI_API_KEY SOCIAL_AI_MODEL CONTACT_EMAIL; do
+          # Without COACHINGFILES, coaches can add guides and links but not files.
+          for name in SOCIAL_AI_API_KEY SOCIAL_AI_MODEL CONTACT_EMAIL COACHINGFILES; do
             if [[ "${!name}" == *"'"* ]]; then echo "::error::$name contains a single quote, which the .env file cannot hold."; exit 1; fi
             printf "%s='%s'\n" "$name" "${!name}" >> "$env_file"
           done

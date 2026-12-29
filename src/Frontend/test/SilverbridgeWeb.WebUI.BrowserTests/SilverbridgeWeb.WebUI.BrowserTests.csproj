@@ -27,6 +27,10 @@
 
   <ItemGroup>
     <Content Include="Harness\index.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Harness\drill-board.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\SilverbridgeWeb.WebUI\wwwroot\js\drillBoard.js"
+             Link="Harness\drillBoard.js"
+             CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\SilverbridgeWeb.WebUI\wwwroot\js\themeBootstrap.js"
              Link="Harness\themeBootstrap.js"
              CopyToOutputDirectory="PreserveNewest" />

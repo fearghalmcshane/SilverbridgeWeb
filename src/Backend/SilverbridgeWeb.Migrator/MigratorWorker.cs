@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using SilverbridgeWeb.Modules.Attendance.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Bookings.Infrastructure.Database;
+using SilverbridgeWeb.Modules.Coaching.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Events.Infrastructure.Database;
 using SilverbridgeWeb.Modules.News.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Matches.Infrastructure.Database;
@@ -36,6 +37,7 @@ internal sealed partial class MigratorWorker(
             await MigrateAsync<MatchesDbContext>(stoppingToken);
             await MigrateAsync<PaymentsDbContext>(stoppingToken);
             await MigrateAsync<SocialDbContext>(stoppingToken);
+            await MigrateAsync<CoachingDbContext>(stoppingToken);
 
             ClerkUserBackfillSummary summary = await clerkUserBackfillService.BackfillAsync(stoppingToken);
             if (summary.IsSkipped)

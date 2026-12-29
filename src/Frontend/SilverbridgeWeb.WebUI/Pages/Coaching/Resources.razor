@@ -1,0 +1,100 @@
+@page "/coaching/resources"
+@attribute [Authorize]
+@inherits CoachingPage
+@inject CoachingFilters Filters
+
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<PageTitle>Coaching resources - Silverbridge Harps GAC</PageTitle>
+
+<div class="page-container coaching-library-page">
+    <PageHeader Eyebrow="Coaching" Title="Resources" Description="Guides, links and documents on coaching, nutrition, player development and more.">
+        <Actions>
+            <MudButton Href="/coaching/resources/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">New resource</MudButton>
+        </Actions>
+    </PageHeader>
+
+    <CoachingState State="State" OnRetry="ReloadAsync">
+        <LibraryFilters Query="Filters.Resources" CanManage="CanManage" AwaitingReview="@(_resources?.AwaitingReview ?? 0)" OnChanged="FiltersChangedAsync">
+            <MudSelect T="ResourceCategory?" Value="Filters.Resources.Category" ValueChanged="SetCategoryAsync"
+                       Label="Topic" Variant="Variant.Outlined" Clearable="true"
+                       ToStringFunc="@(category => category is null ? string.Empty : CoachingDisplay.LabelFor(category.Value))">
+                @foreach (ResourceCategory category in Enum.GetValues<ResourceCategory>())
+                {
+                    <MudSelectItem T="ResourceCategory?" Value="category">@CoachingDisplay.LabelFor(category)</MudSelectItem>
+                }
+            </MudSelect>
+        </LibraryFilters>
+
+        <LibraryResults TItem="ResourceSummary" Query="Filters.Resources" Page="_resources" IsLoading="_isLoading" Failed="_failed" Noun="resource" OnChanged="LoadResourcesAsync">
+            <ItemTemplate Context="resource">
+                <LibraryCard @key="resource.Id" Href="@($"/coaching/resources/{resource.Id}")" Title="@resource.Title" Summary="@resource.Summary"
+                             Kind="@CoachingDisplay.LabelFor(resource.Category)" AuthorName="@resource.AuthorName" Status="resource.Status"
+                             Facts="@([resource.Kind.ToString(), CoachingDisplay.AgesLabel(resource.MinAge, resource.MaxAge)])" />
+            </ItemTemplate>
+        </LibraryResults>
+    </CoachingState>
+</div>
+
+@code {
+    private LibraryPage<ResourceSummary>? _resources;
+    private bool _isLoading;
+    private bool _failed;
+    private int _loadVersion;
+
+    protected override async Task<bool> LoadAsync()
+    {
+        await LoadResourcesAsync();
+        return true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && await Filters.LoadTeamAsync())
+        {
+            await LoadResourcesAsync();
+            StateHasChanged();
+        }
+    }
+
+    private Task SetCategoryAsync(ResourceCategory? category)
+    {
+        Filters.Resources.Category = category;
+        Filters.Resources.Page = 1;
+        return LoadResourcesAsync();
+    }
+
+    private async Task FiltersChangedAsync()
+    {
+        await LoadResourcesAsync();
+        await Filters.SaveTeamAsync(Filters.Resources);
+    }
+
+    private async Task LoadResourcesAsync()
+    {
+        int version = ++_loadVersion;
+        _isLoading = true;
+        _failed = false;
+
+        try
+        {
+            LibraryPage<ResourceSummary> resources = await CoachingApiClient.GetResourcesAsync(Filters.Resources);
+
+            // A slower, earlier search must not replace the results of a later one.
+            if (version == _loadVersion)
+            {
+                _resources = resources;
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _failed |= version == _loadVersion;
+        }
+        finally
+        {
+            _isLoading &= version != _loadVersion;
+        }
+    }
+}

@@ -50,6 +50,26 @@ internal sealed class UsersApiClient(HttpClient httpClient) : IApiClient
             cancellationToken);
         response.EnsureSuccessStatusCode();
     }
+
+    /// <returns>The current coaches or, with a search, the people who match it.</returns>
+    public async Task<IReadOnlyList<CoachSummary>> GetCoachesAsync(string? search, CancellationToken cancellationToken = default)
+    {
+        string query = string.IsNullOrWhiteSpace(search) ? string.Empty : $"?search={Uri.EscapeDataString(search.Trim())}";
+
+        return await httpClient.GetFromJsonAsync<IReadOnlyList<CoachSummary>>($"{BaseEndpoint}/coaches{query}", cancellationToken) ?? [];
+    }
+
+    public async Task AddCoachAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PutAsync($"{BaseEndpoint}/coaches/{userId}", null, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task RemoveCoachAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.DeleteAsync($"{BaseEndpoint}/coaches/{userId}", cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
 }
 
 internal sealed record UserProfileResponse
@@ -81,6 +101,17 @@ internal sealed record UserSummaryResponse
     public required string FirstName { get; init; }
     public required string LastName { get; init; }
     public required IReadOnlyList<string> Roles { get; init; }
+
+    public string DisplayName => $"{FirstName} {LastName}".Trim() is { Length: > 0 } name ? name : Email;
+}
+
+internal sealed record CoachSummary
+{
+    public required Guid Id { get; init; }
+    public required string Email { get; init; }
+    public required string FirstName { get; init; }
+    public required string LastName { get; init; }
+    public required bool IsCoach { get; init; }
 
     public string DisplayName => $"{FirstName} {LastName}".Trim() is { Length: > 0 } name ? name : Email;
 }

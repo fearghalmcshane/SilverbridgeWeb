@@ -1,0 +1,51 @@
+@switch (State)
+{
+    case CoachingPageState.Ready:
+        @ChildContent
+        break;
+    case CoachingPageState.Denied:
+        <StatePanel Title="For coaches only"
+                    Description="Ask the Coaching Officer to add you as a coach. If they already have, sign out and in again."
+                    Icon="@Icons.Material.Outlined.Lock"
+                    IconColor="Color.Error"
+                    Role="alert" />
+        break;
+    case CoachingPageState.NotFound:
+        <StatePanel Title="We couldn't find that"
+                    Description="It may have been deleted, or it isn't shared with other coaches."
+                    Icon="@Icons.Material.Outlined.SearchOff"
+                    Role="alert">
+            <Actions>
+                <MudButton Href="@BackHref" Variant="Variant.Filled" Color="Color.Primary">Back to the library</MudButton>
+            </Actions>
+        </StatePanel>
+        break;
+    case CoachingPageState.Failed:
+        <StatePanel Title="Something went wrong"
+                    Description="We couldn't load this page. Try again in a moment."
+                    Icon="@Icons.Material.Outlined.ErrorOutline"
+                    IconColor="Color.Error"
+                    Role="alert">
+            <Actions>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OnRetry">Try again</MudButton>
+            </Actions>
+        </StatePanel>
+        break;
+    default:
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading" />
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public CoachingPageState State { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback OnRetry { get; set; }
+
+    [Parameter]
+    public string BackHref { get; set; } = "/coaching/drills";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

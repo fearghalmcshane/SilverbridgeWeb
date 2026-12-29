@@ -65,6 +65,46 @@ public sealed class UserAdministrationPostgreSqlTests(UsersHost host) : IClassFi
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    [Fact]
+    public async Task CoachingOfficer_AddsAndRemovesCoachesButNoOtherRole()
+    {
+        using HttpClient officer = host.CreateClientWith("users:read users:coaches:manage");
+        string email = $"{Guid.NewGuid():N}@example.test";
+        Guid id = await host.AddUserAsync("Sean", "Murphy", email);
+
+        Assert.False(Assert.Single(await GetCoachesAsync(officer, $"?search={email}")).GetProperty("isCoach").GetBoolean());
+        Assert.DoesNotContain(await GetCoachesAsync(officer, string.Empty), c => c.GetProperty("id").GetGuid() == id);
+
+        using HttpResponseMessage added = await officer.PutAsync($"/users/coaches/{id}", null, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, added.StatusCode);
+        Assert.Contains(await GetCoachesAsync(officer, string.Empty), c => c.GetProperty("id").GetGuid() == id);
+        Assert.Equal(["Coach", "Member"], await RolesOfAsync(email));
+
+        using HttpResponseMessage promoted = await officer.PostAsJsonAsync(
+            $"/users/{id}/roles", new { roleName = "Administrator" }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Forbidden, promoted.StatusCode);
+
+        using HttpResponseMessage removed = await officer.DeleteAsync($"/users/coaches/{id}", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        Assert.Equal(["Member"], await RolesOfAsync(email));
+    }
+
+    [Fact]
+    public async Task CoachSearch_NeedsEnoughToFindAPerson()
+    {
+        using HttpClient officer = host.CreateClientWith("users:coaches:manage");
+        using HttpClient member = host.CreateClientWith("users:read");
+
+        using HttpResponseMessage tooShort = await officer.GetAsync("/users/coaches?search=a", TestContext.Current.CancellationToken);
+        using HttpResponseMessage forbidden = await member.GetAsync("/users/coaches", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, tooShort.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+    }
+
+    private static async Task<List<JsonElement>> GetCoachesAsync(HttpClient client, string query) =>
+        [.. (await client.GetFromJsonAsync<JsonElement>($"/users/coaches{query}", TestContext.Current.CancellationToken)).EnumerateArray()];
+
     private static string?[] Roles(JsonElement user) =>
         user.GetProperty("roles").EnumerateArray().Select(r => r.GetString()).ToArray();
 

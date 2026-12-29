@@ -1,0 +1,154 @@
+@inject CoachingApiClient CoachingApiClient
+@inject NavigationManager Navigation
+@inject ISnackbar Snackbar
+
+@using System.Globalization
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<section class="publication-panel" aria-label="Sharing">
+    <p>
+        <strong>@CoachingDisplay.LabelFor(Publication.Status)</strong>
+        <span>By @Publication.AuthorName, updated @ClubTime.ToLocal(Publication.UpdatedAtUtc).ToString("d MMMM yyyy", CultureInfo.GetCultureInfo("en-GB"))</span>
+    </p>
+
+    @if (!string.IsNullOrWhiteSpace(Publication.ReviewNote))
+    {
+        <MudAlert Severity="Severity.Info"><strong>From the Coaching Officer:</strong> @Publication.ReviewNote</MudAlert>
+    }
+
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>
+    }
+
+    <div class="publication-panel__actions">
+        @foreach (PublicationAction action in Publication.Actions)
+        {
+            <MudButton Variant="@(action is PublicationAction.Submit or PublicationAction.Publish ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
+                       Disabled="_isBusy" OnClick="@(() => StartAsync(action))">
+                @CoachingDisplay.LabelFor(action)
+            </MudButton>
+        }
+        @if (Publication.CanEdit)
+        {
+            <MudButton Href="@EditHref" Variant="Variant.Outlined" Color="Color.Primary">Edit</MudButton>
+        }
+        @ChildContent
+        @if (Publication.CanDelete)
+        {
+            <MudButton Variant="Variant.Text" Color="Color.Error" Disabled="_isBusy" OnClick="@(() => _showDelete = true)">Delete</MudButton>
+        }
+    </div>
+</section>
+
+<MudDialog @bind-Visible="_showNote" Options="DialogOptions">
+    <TitleContent><MudText Typo="Typo.h6">Send back to @Publication.AuthorName</MudText></TitleContent>
+    <DialogContent>
+        <MudTextField T="string" @bind-Value="_note" Label="What needs to change?" Variant="Variant.Outlined" Lines="4"
+                      MaxLength="1000" Immediate="true" AutoFocus="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _showNote = false)">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(string.IsNullOrWhiteSpace(_note) || _isBusy)" OnClick="ReturnAsync">
+            Send back
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+<MudDialog @bind-Visible="_showDelete" Options="DialogOptions">
+    <TitleContent><MudText Typo="Typo.h6">Delete this for good?</MudText></TitleContent>
+    <DialogContent><p>It can't be brought back.</p></DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => _showDelete = false)">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="_isBusy" OnClick="DeleteAsync">Delete</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly DialogOptions DialogOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true };
+
+    private bool _isBusy;
+    private bool _showNote;
+    private bool _showDelete;
+    private string? _note;
+    private string? _error;
+
+    [Parameter, EditorRequired]
+    public LibraryItemType Type { get; set; }
+
+    [Parameter, EditorRequired]
+    public Guid Id { get; set; }
+
+    [Parameter, EditorRequired]
+    public Publication Publication { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public string EditHref { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string ListHref { get; set; } = string.Empty;
+
+    /// <summary>Raised after the status changes, so that the page can load the item again.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>More buttons.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private async Task StartAsync(PublicationAction action)
+    {
+        if (action == PublicationAction.Return)
+        {
+            _note = null;
+            _showNote = true;
+            return;
+        }
+
+        await ChangeStatusAsync(action, note: null);
+    }
+
+    private async Task ReturnAsync()
+    {
+        await ChangeStatusAsync(PublicationAction.Return, _note);
+        _showNote = false;
+    }
+
+    private Task ChangeStatusAsync(PublicationAction action, string? note) => RunAsync(async () =>
+    {
+        await CoachingApiClient.ChangeStatusAsync(Type, Id, action, note, Publication.Version);
+        Snackbar.Add(CoachingDisplay.DoneMessageFor(action), Severity.Success);
+        await OnChanged.InvokeAsync();
+    });
+
+    private async Task DeleteAsync()
+    {
+        await RunAsync(async () =>
+        {
+            await CoachingApiClient.DeleteAsync(Type, Id);
+            Snackbar.Add("Deleted.", Severity.Success);
+            Navigation.NavigateTo(ListHref);
+        });
+        _showDelete = false;
+    }
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        _isBusy = true;
+        _error = null;
+
+        try
+        {
+            await action();
+        }
+        catch (HttpRequestException exception)
+        {
+            _error = CoachingPage.DescribeError(exception);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+}

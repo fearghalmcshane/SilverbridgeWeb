@@ -1,0 +1,108 @@
+@using System.Text.Json
+@implements IAsyncDisposable
+@inject IJSRuntime JSRuntime
+
+<div class="drill-board drill-board--@Mode" @ref="_host"></div>
+
+@if (_loadFailed)
+{
+    <p class="drill-board-error" role="alert">The drawing couldn't be loaded. Refresh the page to try again.</p>
+}
+
+@code {
+    private const string ModulePath = "./js/drillBoard.js";
+
+    private ElementReference _host;
+    private DotNetObjectReference<DrillBoard>? _reference;
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _board;
+    private bool _loadFailed;
+
+    [Parameter]
+    public JsonElement? Diagram { get; set; }
+
+    /// <summary><c>view</c>, <c>edit</c> or <c>thumbnail</c>.</summary>
+    [Parameter]
+    public string Mode { get; set; } = "view";
+
+    [Parameter]
+    public string Label { get; set; } = "Drill diagram";
+
+    /// <summary>Raised once, on the first change to the drawing.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            _reference = DotNetObjectReference.Create(this);
+            _module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            _board = await _module.InvokeAsync<IJSObjectReference>(
+                "mount", _host, Diagram, new { mode = Mode, label = Label }, _reference);
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit has gone, so there is nothing left to draw.
+        }
+        catch (Exception exception) when (exception is JSException or OperationCanceledException)
+        {
+            _loadFailed = true;
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public Task OnDrawingChanged() => OnChanged.InvokeAsync();
+
+    /// <summary>Streamed, because a big drawing doesn't fit in one SignalR message.</summary>
+    /// <returns>The drawing, or <see langword="null"/> when nothing is drawn.</returns>
+    /// <exception cref="IOException">The drawing couldn't be read, so it must not be saved.</exception>
+    public async Task<JsonElement?> GetDiagramAsync()
+    {
+        if (_board is null)
+        {
+            return Diagram;
+        }
+
+        try
+        {
+            await using IJSStreamReference reference = await _board.InvokeAsync<IJSStreamReference>("getDiagram");
+            await using Stream stream = await reference.OpenReadStreamAsync(maxAllowedSize: 1024 * 1024);
+            return await JsonSerializer.DeserializeAsync<JsonElement?>(stream);
+        }
+        catch (JSException exception)
+        {
+            throw new IOException("The drawing couldn't be read from the browser.", exception);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_board is not null)
+            {
+                await _board.InvokeVoidAsync("dispose");
+                await _board.DisposeAsync();
+            }
+
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            _board = null;
+        }
+
+        _reference?.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}

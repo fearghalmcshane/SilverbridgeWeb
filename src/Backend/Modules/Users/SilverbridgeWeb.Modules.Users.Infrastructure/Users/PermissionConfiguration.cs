@@ -52,7 +52,11 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
             Permission.ManagePayments,
             Permission.ReadSocialPosts,
             Permission.WriteSocialPosts,
-            Permission.ApproveSocialPosts);
+            Permission.ApproveSocialPosts,
+            Permission.ManageCoaches,
+            Permission.ReadCoachingLibrary,
+            Permission.WriteCoachingLibrary,
+            Permission.ManageCoachingLibrary);
 
         builder
             .HasMany<Role>()
@@ -98,6 +102,14 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
                     CreateRolePermission(Role.Treasurer, Permission.ReadPayments),
                     CreateRolePermission(Role.Treasurer, Permission.RefundPayments),
                     CreateRolePermission(Role.Treasurer, Permission.ManagePayments),
+                    // Coach permissions
+                    CreateRolePermission(Role.Coach, Permission.ReadCoachingLibrary),
+                    CreateRolePermission(Role.Coach, Permission.WriteCoachingLibrary),
+                    // Coaching Officer permissions
+                    CreateRolePermission(Role.CoachingOfficer, Permission.ReadCoachingLibrary),
+                    CreateRolePermission(Role.CoachingOfficer, Permission.WriteCoachingLibrary),
+                    CreateRolePermission(Role.CoachingOfficer, Permission.ManageCoachingLibrary),
+                    CreateRolePermission(Role.CoachingOfficer, Permission.ManageCoaches),
                     // Admin permissions
                     CreateRolePermission(Role.Administrator, Permission.GetUser),
                     CreateRolePermission(Role.Administrator, Permission.ModifyUser),
@@ -136,7 +148,11 @@ internal sealed class PermissionConfiguration : IEntityTypeConfiguration<Permiss
                     CreateRolePermission(Role.Administrator, Permission.ManagePayments),
                     CreateRolePermission(Role.Administrator, Permission.ReadSocialPosts),
                     CreateRolePermission(Role.Administrator, Permission.WriteSocialPosts),
-                    CreateRolePermission(Role.Administrator, Permission.ApproveSocialPosts));
+                    CreateRolePermission(Role.Administrator, Permission.ApproveSocialPosts),
+                    CreateRolePermission(Role.Administrator, Permission.ManageCoaches),
+                    CreateRolePermission(Role.Administrator, Permission.ReadCoachingLibrary),
+                    CreateRolePermission(Role.Administrator, Permission.WriteCoachingLibrary),
+                    CreateRolePermission(Role.Administrator, Permission.ManageCoachingLibrary));
             });
     }
 

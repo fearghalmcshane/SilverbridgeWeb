@@ -1,0 +1,51 @@
+.drill-page {
+    padding-block: 2rem 4rem;
+}
+
+.drill-page__back {
+    color: var(--mud-palette-primary);
+    display: inline-block;
+    margin-top: .75rem;
+}
+
+.drill-page__columns {
+    display: grid;
+    gap: 2rem;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1000px) {
+    .drill-page__columns:has(> section) {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+}
+
+.drill-page dl {
+    display: grid;
+    gap: .75rem 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+    margin: 0 0 1.5rem;
+}
+
+.drill-page dt {
+    color: var(--mud-palette-text-secondary);
+    font-size: .875rem;
+}
+
+.drill-page dd {
+    font-weight: 600;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.drill-page h2 {
+    font-size: 1.25rem;
+    margin: 1.25rem 0 .25rem;
+}
+
+.drill-page__body {
+    margin: 0;
+    max-width: 65ch;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+}
