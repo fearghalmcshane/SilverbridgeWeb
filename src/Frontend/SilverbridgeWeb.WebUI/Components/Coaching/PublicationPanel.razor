@@ -142,7 +142,7 @@
         {
             await action();
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (CoachingPage.IsApiFailure(exception))
         {
             _error = CoachingPage.DescribeError(exception);
         }

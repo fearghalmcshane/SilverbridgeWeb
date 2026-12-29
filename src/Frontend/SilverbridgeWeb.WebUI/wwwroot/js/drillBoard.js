@@ -444,6 +444,7 @@ class DrillBoard {
         } else if (this.tool === "Move") {
             const line = this.lineAt(point);
             this.selected = line < 0 ? null : { line };
+            this.drag.grip = line < 0 ? null : this.grip(line, point);
         } else {
             this.drag.place = true;
         }
@@ -466,6 +467,11 @@ class DrillBoard {
             }
             drag.token.x = round(clamp(point.x + drag.offset.x));
             drag.token.y = round(clamp(point.y + drag.offset.y));
+        } else if (drag.grip) {
+            if (!drag.moved) {
+                this.remember();
+            }
+            this.moveLine(drag.grip, point);
         } else if (drag.line) {
             this.preview = { kind: this.tool, from: this.snap(drag.from), to: this.snap(point) };
         }
@@ -547,6 +553,8 @@ class DrillBoard {
             if (token) {
                 token.x = round(this.cursor.x);
                 token.y = round(this.cursor.y);
+            } else if (this.held) {
+                this.moveLine(this.heldLine, this.cursor);
             }
             this.preview = this.pendingStart ? { kind: this.tool, from: this.pendingStart, to: this.cursor } : null;
             this.drawPitch();
@@ -581,8 +589,13 @@ class DrillBoard {
                 this.held = true;
                 this.cursor = { x: token.x, y: token.y };
                 this.say(`Picked up ${describe(token)}. Move it with the arrow keys, then press Enter.`);
+            } else if (line >= 0) {
+                this.remember();
+                this.held = true;
+                this.heldLine = this.grip(line, this.cursor);
+                this.say(`Picked up a ${LINES[this.step.lines[line].kind].name.toLowerCase()}. Move it with the arrow keys, then press Enter. Delete removes it.`);
             } else {
-                this.say(line < 0 ? "Nothing here." : `${LINES[this.step.lines[line].kind].name} selected. Press Delete to remove it.`);
+                this.say("Nothing here.");
             }
         } else {
             const count = this.step.tokens.length;
@@ -592,6 +605,22 @@ class DrillBoard {
             }
         }
         this.draw();
+    }
+
+    /** Remembers a line and where it was picked up. */
+    grip(index, from) {
+        const line = this.step.lines[index];
+        return { line, start: { ...line }, from };
+    }
+
+    /** Moves both ends by the same amount, and keeps both on the pitch. */
+    moveLine({ line, start, from }, to) {
+        const shift = (a, b, by) => Math.max(-Math.min(a, b), Math.min(100 - Math.max(a, b), by));
+        const x = shift(start.x1, start.x2, to.x - from.x);
+        const y = shift(start.y1, start.y2, to.y - from.y);
+        Object.assign(line, {
+            x1: round(start.x1 + x), y1: round(start.y1 + y), x2: round(start.x2 + x), y2: round(start.y2 + y)
+        });
     }
 
     sayPosition() {

@@ -35,7 +35,7 @@ The WebUI's `NewsApiClient` has a 5-minute timeout and opts out of the standard 
 The [Coaching module](../modules/coaching.md) keeps its files in the **private** container `coaching-files` (connection name `coachingFiles`), which can be in the same storage account.
 
 - [API Program.cs](../../src/Backend/API/SilverbridgeWeb.Api/Program.cs) registers it as a **keyed** `BlobContainerClient`, so it can't be confused with the news container, and only when the connection string has a value.
-- `CoachingFilesContainerInitializer` creates the container if it is missing, and removes public access if someone has turned it on.
+- At startup the API creates the container if it is missing, and removes public access if someone has turned it on. **Coaching files stay off until that has worked** (`AzureBlobCoachingFileStorage.IsAvailableAsync`). A failed check is logged as an error and tried again the next time a file is used.
 - The API streams a file after checking that the person may see it, and the WebUI passes it on at `/coaching/files/{id}`. The blob name and URL never leave the API.
 
 ## Local development

@@ -28,7 +28,7 @@
 
             <section aria-labelledby="drill-drawing">
                 <h2 id="drill-drawing">Draw it</h2>
-                <DrillBoard @ref="_board" Mode="edit" Diagram="_content.Diagram" Label="@(string.IsNullOrWhiteSpace(_content.Title) ? "Drill diagram" : _content.Title)"
+                <DrillBoard @key="Id" @ref="_board" Mode="edit" Diagram="_content.Diagram" Label="@(string.IsNullOrWhiteSpace(_content.Title) ? "Drill diagram" : _content.Title)"
                             OnChanged="@(() => _drawingChanged = true)" />
             </section>
 
@@ -99,6 +99,8 @@
     [Parameter]
     public Guid? Id { get; set; }
 
+    protected override Guid? RouteId => Id;
+
     protected override string RequiredPermission => AppPermissions.WriteCoachingLibrary;
 
     private string Heading => Id is null ? "New drill" : "Edit drill";
@@ -114,6 +116,12 @@
 
     protected override async Task<bool> LoadAsync()
     {
+        _content = new();
+        _version = 0;
+        _drawingChanged = false;
+        _isLeaving = false;
+        _error = null;
+
         if (Id is { } id)
         {
             DrillDetails? drill = await CoachingApiClient.GetDrillAsync(id);
@@ -162,11 +170,11 @@
             _isLeaving = true;
             Navigation.NavigateTo($"/coaching/drills/{id}");
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (IsApiFailure(exception))
         {
             _error = DescribeError(exception);
         }
-        catch (Exception exception) when (exception is IOException or JsonException or OperationCanceledException)
+        catch (Exception exception) when (exception is IOException or JsonException)
         {
             _error = "We couldn't read your drawing, so nothing was saved. Please try again.";
         }

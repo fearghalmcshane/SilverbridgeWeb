@@ -69,8 +69,11 @@
     [Parameter]
     public Guid Id { get; set; }
 
+    protected override Guid? RouteId => Id;
+
     protected override async Task<bool> LoadAsync()
     {
+        _error = null;
         _drill = await CoachingApiClient.GetDrillAsync(Id);
         return _drill is not null;
     }
@@ -105,7 +108,7 @@
             Guid copy = await CoachingApiClient.DuplicateDrillAsync(Id);
             Navigation.NavigateTo($"/coaching/drills/{copy}/edit");
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (IsApiFailure(exception))
         {
             _error = DescribeError(exception);
         }

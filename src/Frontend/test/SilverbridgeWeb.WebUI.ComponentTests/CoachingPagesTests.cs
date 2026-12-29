@@ -95,6 +95,61 @@ public sealed class CoachingPagesTests : IAsyncDisposable
     }
 
     [Fact]
+    public void Drill_LoadsAgainWhenOnlyTheAddressChanges()
+    {
+        var other = Guid.Parse("0198a000-0000-7000-8000-000000000002");
+        IRenderedComponent<DrillView> cut = _context.Render<DrillView>(parameters => parameters.Add(page => page.Id, ItemId));
+
+        cut.Render(parameters => parameters.Add(page => page.Id, other));
+        cut.Render(parameters => parameters.Add(page => page.Id, other));
+
+        _api.Requests.Where(request => request.Contains("/drills/", StringComparison.Ordinal))
+            .Should().Equal($"GET /coaching/drills/{ItemId}", $"GET /coaching/drills/{other}");
+    }
+
+    [Fact]
+    public void EditForm_IsEmptyAgainForANewDrill()
+    {
+        _api.CanEdit = true;
+        IRenderedComponent<DrillForm> cut = _context.Render<DrillForm>(parameters => parameters.Add(page => page.Id, ItemId));
+        cut.Find("input").GetAttribute("value").Should().Be("Third man run");
+
+        cut.Render(parameters => parameters.Add(page => page.Id, null));
+
+        cut.Find("input").GetAttribute("value").Should().BeNullOrEmpty();
+        cut.Markup.Should().Contain("Save draft");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Timeout_OffersToTryAgain(bool isFromRetries)
+    {
+        _api.Failure = isFromRetries ? new Polly.Timeout.TimeoutRejectedException() : new TaskCanceledException();
+        IRenderedComponent<DrillView> cut = _context.Render<DrillView>(parameters => parameters.Add(page => page.Id, ItemId));
+        cut.Markup.Should().Contain("Something went wrong");
+
+        _api.Failure = null;
+        cut.FindAll("button").Single(button => button.TextContent.Trim() == "Try again").Click();
+
+        cut.Markup.Should().Contain("Third man run");
+    }
+
+    [Fact]
+    public async Task ClearingTheFilters_ForgetsTheTeamOnBothPages()
+    {
+        CoachingFilters filters = _context.Services.GetRequiredService<CoachingFilters>();
+        (filters.Drills.Age, filters.Resources.Age) = (14, 14);
+        _api.IsLibraryEmpty = true;
+        IRenderedComponent<Drills> cut = _context.Render<Drills>();
+
+        await cut.FindAll("button").Single(button => button.TextContent.Trim() == "Clear filters").ClickAsync();
+
+        filters.Drills.Age.Should().BeNull();
+        filters.Resources.Age.Should().BeNull();
+    }
+
+    [Fact]
     public void NewDrill_SaysWhatIsMissingInsteadOfSaving()
     {
         IRenderedComponent<DrillForm> cut = _context.Render<DrillForm>();
@@ -168,6 +223,12 @@ public sealed class CoachingPagesTests : IAsyncDisposable
 
         public string Actions { get; set; } = string.Empty;
 
+        public bool CanEdit { get; set; }
+
+        public bool IsLibraryEmpty { get; set; }
+
+        public Exception? Failure { get; set; }
+
         public HttpStatusCode PutStatus { get; set; } = HttpStatusCode.NoContent;
 
         public List<string> Requests { get; } = [];
@@ -178,6 +239,11 @@ public sealed class CoachingPagesTests : IAsyncDisposable
         {
             string path = request.RequestUri!.AbsolutePath;
             Requests.Add($"{request.Method} {request.RequestUri.PathAndQuery}");
+
+            if (Failure is not null)
+            {
+                throw Failure;
+            }
 
             if (request.Method != HttpMethod.Get)
             {
@@ -197,6 +263,7 @@ public sealed class CoachingPagesTests : IAsyncDisposable
                 "/users/coaches" => isSearch
                     ? $$"""[{"id":"{{ItemId}}","email":"n@example.test","firstName":"Niamh","lastName":"Byrne","isCoach":false}]"""
                     : "[]",
+                "/coaching/drills" when IsLibraryEmpty => """{"items":[],"totalCount":0,"page":1,"pageSize":24,"awaitingReview":0}""",
                 "/coaching/drills" => $$"""
                     {"items":[{"id":"{{ItemId}}","title":"Third man run","summary":"Support play","section":1,"focus":16,"minAge":12,"maxAge":21,
                       "durationMinutes":10,"minPlayers":6,"status":2,"authorName":"Pat","diagram":null}],
@@ -206,7 +273,7 @@ public sealed class CoachingPagesTests : IAsyncDisposable
                     {"id":"{{ItemId}}","content":{"title":"Third man run","summary":"Support play","section":1,"setting":0,"focus":4112,
                       "audience":{"code":1,"group":0,"minAge":12,"maxAge":21},"durationMinutes":10,"minPlayers":6,"diagram":null},
                      "publication":{"status":0,"authorName":"Pat","version":3,"updatedAtUtc":"2026-12-29T20:00:00Z",
-                      "canEdit":false,"canDelete":false,"actions":[{{Actions}}]}
+                      "canEdit":{{(CanEdit ? "true" : "false")}},"canDelete":false,"actions":[{{Actions}}]}
                     }
                     """
             });

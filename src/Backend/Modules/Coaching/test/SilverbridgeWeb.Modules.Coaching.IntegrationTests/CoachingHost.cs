@@ -126,7 +126,7 @@ public sealed class CoachingHost : IAsyncLifetime
     {
         private readonly Dictionary<string, byte[]> _blobs = [];
 
-        public bool IsAvailable => true;
+        public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => Task.FromResult(true);
 
         public async Task<string> UploadAsync(Stream content, string extension, string contentType, CancellationToken cancellationToken)
         {

@@ -16,7 +16,7 @@ internal sealed class GetResourceFileQueryHandler(IResourceRepository repository
             return Result.Failure<ResourceFileResponse>(ResourceErrors.NotFound(request.ResourceId));
         }
 
-        if (!storage.IsAvailable)
+        if (!await storage.IsAvailableAsync(cancellationToken))
         {
             return Result.Failure<ResourceFileResponse>(ResourceErrors.StorageUnavailable);
         }

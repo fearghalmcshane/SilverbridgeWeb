@@ -76,7 +76,7 @@
             await using Stream stream = await reference.OpenReadStreamAsync(maxAllowedSize: 1024 * 1024);
             return await JsonSerializer.DeserializeAsync<JsonElement?>(stream);
         }
-        catch (JSException exception)
+        catch (Exception exception) when (exception is JSException or OperationCanceledException)
         {
             throw new IOException("The drawing couldn't be read from the browser.", exception);
         }

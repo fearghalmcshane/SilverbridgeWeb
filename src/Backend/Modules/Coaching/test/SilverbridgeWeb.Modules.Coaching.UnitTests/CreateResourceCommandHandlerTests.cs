@@ -91,6 +91,8 @@ public sealed class CreateResourceCommandHandlerTests
 
         public bool IsAvailable { get; set; } = true;
 
+        public Task<bool> IsAvailableAsync(CancellationToken cancellationToken) => Task.FromResult(IsAvailable);
+
         public Task<string> UploadAsync(Stream content, string extension, string contentType, CancellationToken cancellationToken)
         {
             Assert.Equal(0, content.Position);

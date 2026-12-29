@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
+using Polly.Timeout;
 using SilverbridgeWeb.WebUI.Services.ApiClients;
 using SilverbridgeWeb.WebUI.Services.Authorization;
 
@@ -24,6 +25,10 @@ public enum CoachingPageState
 public abstract class CoachingPage : ComponentBase
 #pragma warning restore CA1515
 {
+    private Guid? _loadedId;
+    private bool _hasLoaded;
+    private bool _isReloading;
+
     [Inject]
     internal CoachingApiClient CoachingApiClient { get; set; } = null!;
 
@@ -37,15 +42,51 @@ public abstract class CoachingPage : ComponentBase
 
     protected virtual string RequiredPermission => AppPermissions.ReadCoachingLibrary;
 
+    /// <summary>
+    /// The item in the page's address, if it has one. Blazor keeps the same page when only this changes, so the page
+    /// loads again.
+    /// </summary>
+    protected virtual Guid? RouteId => null;
+
+    /// <summary>Must also clear what is left from another item.</summary>
     /// <returns><see langword="false"/> when what the page is about doesn't exist.</returns>
     protected abstract Task<bool> LoadAsync();
 
-    protected override Task OnInitializedAsync() => ReloadAsync();
+    protected override Task OnParametersSetAsync() =>
+        _hasLoaded && _loadedId == RouteId ? Task.CompletedTask : ReloadAsync();
 
     protected async Task ReloadAsync()
     {
+        // The load that is running notices a new address itself.
+        if (_isReloading)
+        {
+            return;
+        }
+
+        _isReloading = true;
+        _hasLoaded = true;
         State = CoachingPageState.Loading;
 
+        try
+        {
+            CoachingPageState state;
+            do
+            {
+                _loadedId = RouteId;
+                state = await LoadStateAsync();
+            }
+            while (_loadedId != RouteId);
+
+            State = state;
+        }
+        finally
+        {
+            _isReloading = false;
+        }
+    }
+
+    private async Task<CoachingPageState> LoadStateAsync()
+    {
         try
         {
             UserPermissionsResponse? permissions = await UsersApiClient.GetPermissionsAsync();
@@ -53,15 +94,16 @@ public abstract class CoachingPage : ComponentBase
 
             if (permissions?.Permissions.Contains(RequiredPermission) != true)
             {
-                State = CoachingPageState.Denied;
-                return;
+                return CoachingPageState.Denied;
             }
 
-            State = await LoadAsync() ? CoachingPageState.Ready : CoachingPageState.NotFound;
+            return await LoadAsync() ? CoachingPageState.Ready : CoachingPageState.NotFound;
         }
-        catch (HttpRequestException exception)
+        catch (Exception exception) when (IsApiFailure(exception))
         {
-            State = exception.StatusCode is HttpStatusCode.Forbidden ? CoachingPageState.Denied : CoachingPageState.Failed;
+            return exception is HttpRequestException { StatusCode: HttpStatusCode.Forbidden }
+                ? CoachingPageState.Denied
+                : CoachingPageState.Failed;
         }
     }
 
@@ -83,13 +125,18 @@ public abstract class CoachingPage : ComponentBase
         }
     }
 
-    /// <summary>What the API said was wrong, or a general message when it couldn't be reached or broke.</summary>
-    internal static string DescribeError(HttpRequestException exception)
-    {
-        ArgumentNullException.ThrowIfNull(exception);
+    /// <summary>
+    /// Whether a call to the API failed or took too long. A timeout is an <see cref="OperationCanceledException"/> from the
+    /// client itself, or a <see cref="TimeoutRejectedException"/> from the clients that retry.
+    /// </summary>
+    internal static bool IsApiFailure(Exception exception) =>
+        exception is HttpRequestException or OperationCanceledException or TimeoutRejectedException;
 
-        return exception.StatusCode is null or >= HttpStatusCode.InternalServerError
-            ? "That didn't work. Nothing was changed. Please try again shortly."
-            : exception.Message;
-    }
+    /// <summary>What the API said was wrong, or a general message when it couldn't be reached, broke or took too long.</summary>
+    internal static string DescribeError(Exception exception) => exception switch
+    {
+        HttpRequestException { StatusCode: < HttpStatusCode.InternalServerError } => exception.Message,
+        HttpRequestException => "That didn't work. Please try again shortly.",
+        _ => "That took too long, so it may or may not have been saved. Check the library before you try again."
+    };
 }

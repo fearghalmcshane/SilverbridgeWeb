@@ -28,7 +28,7 @@
             </MudSelect>
         </LibraryFilters>
 
-        <LibraryResults TItem="ResourceSummary" Query="Filters.Resources" Page="_resources" IsLoading="_isLoading" Failed="_failed" Noun="resource" OnChanged="LoadResourcesAsync">
+        <LibraryResults TItem="ResourceSummary" Query="Filters.Resources" Page="_resources" IsLoading="_isLoading" Failed="_failed" Noun="resource" OnChanged="FiltersChangedAsync">
             <ItemTemplate Context="resource">
                 <LibraryCard @key="resource.Id" Href="@($"/coaching/resources/{resource.Id}")" Title="@resource.Title" Summary="@resource.Summary"
                              Kind="@CoachingDisplay.LabelFor(resource.Category)" AuthorName="@resource.AuthorName" Status="resource.Status"
@@ -88,7 +88,7 @@
                 _resources = resources;
             }
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (IsApiFailure(exception))
         {
             _failed |= version == _loadVersion;
         }

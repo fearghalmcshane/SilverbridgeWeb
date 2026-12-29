@@ -43,7 +43,7 @@
             </MudSelect>
         </LibraryFilters>
 
-        <LibraryResults TItem="DrillSummary" Query="Filters.Drills" Page="_drills" IsLoading="_isLoading" Failed="_failed" Noun="drill" OnChanged="LoadDrillsAsync">
+        <LibraryResults TItem="DrillSummary" Query="Filters.Drills" Page="_drills" IsLoading="_isLoading" Failed="_failed" Noun="drill" OnChanged="FiltersChangedAsync">
             <ItemTemplate Context="drill">
                 <LibraryCard @key="drill.Id" Href="@($"/coaching/drills/{drill.Id}")" Title="@drill.Title" Summary="@drill.Summary"
                              Kind="@CoachingDisplay.LabelFor(drill.Section)" AuthorName="@drill.AuthorName" Status="drill.Status"
@@ -54,7 +54,8 @@
                                  CoachingDisplay.FocusLabel(drill.Focus)
                              ])">
                     <Picture>
-                        <DrillBoard Mode="thumbnail" Diagram="drill.Diagram" />
+                        @* The drawing is made once, so a changed one needs a new board. *@
+                        <DrillBoard @key="@(drill.Diagram?.GetRawText())" Mode="thumbnail" Diagram="drill.Diagram" />
                     </Picture>
                 </LibraryCard>
             </ItemTemplate>
@@ -112,7 +113,7 @@
                 _drills = drills;
             }
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (IsApiFailure(exception))
         {
             _failed |= version == _loadVersion;
         }

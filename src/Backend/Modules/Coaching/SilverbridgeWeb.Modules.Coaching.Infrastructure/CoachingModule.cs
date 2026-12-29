@@ -52,8 +52,6 @@ public static class CoachingModule
             sp.GetKeyedService<BlobContainerClient>(FilesConnectionName),
             sp.GetRequiredService<ILogger<AzureBlobCoachingFileStorage>>()));
 
-        services.AddHostedService(sp => new CoachingFilesContainerInitializer(
-            sp.GetKeyedService<BlobContainerClient>(FilesConnectionName),
-            sp.GetRequiredService<ILogger<CoachingFilesContainerInitializer>>()));
+        services.AddHostedService<CoachingFilesContainerInitializer>();
     }
 }

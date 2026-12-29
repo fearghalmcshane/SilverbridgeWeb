@@ -55,6 +55,8 @@
 
     private string LinkHost => Uri.TryCreate(_resource?.Content.Link, UriKind.Absolute, out Uri? uri) ? uri.Host : "link";
 
+    protected override Guid? RouteId => Id;
+
     protected override async Task<bool> LoadAsync()
     {
         _resource = await CoachingApiClient.GetResourceAsync(Id);

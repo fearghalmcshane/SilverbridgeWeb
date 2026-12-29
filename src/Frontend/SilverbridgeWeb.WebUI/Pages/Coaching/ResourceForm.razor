@@ -118,6 +118,8 @@
     [Parameter]
     public Guid? Id { get; set; }
 
+    protected override Guid? RouteId => Id;
+
     protected override string RequiredPermission => AppPermissions.WriteCoachingLibrary;
 
     private string Heading => Id is null ? "New resource" : "Edit resource";
@@ -133,6 +135,14 @@
 
     protected override async Task<bool> LoadAsync()
     {
+        _content = new();
+        _kind = default;
+        _file = null;
+        _version = 0;
+        _showPreview = false;
+        _isLeaving = false;
+        _error = null;
+
         if (Id is { } id)
         {
             ResourceDetails? resource = await CoachingApiClient.GetResourceAsync(id);
@@ -178,13 +188,13 @@
             _isLeaving = true;
             Navigation.NavigateTo($"/coaching/resources/{id}");
         }
-        catch (HttpRequestException exception)
-        {
-            _error = DescribeError(exception);
-        }
-        catch (Exception exception) when (exception is IOException or JSException or OperationCanceledException)
+        catch (Exception exception) when (exception is IOException or JSException || (_file is not null && exception is OperationCanceledException))
         {
             _error = "The file didn't finish uploading. Check your connection and try again.";
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            _error = DescribeError(exception);
         }
         finally
         {

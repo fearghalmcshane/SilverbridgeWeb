@@ -50,6 +50,33 @@ public sealed class DrillBoardBrowserTests(HarnessFixture harness) : PageTest
     }
 
     [Fact]
+    public async Task DraggingALine_MovesBothEndsAndCanBeUndone()
+    {
+        await OpenAsync();
+        await ToolAsync("Run");
+        await DragPitchAsync(20, 30, 60, 30);
+        await ToolAsync("Move");
+        await DragPitchAsync(40, 30, 50, 60);
+        Ends(await ReadAsync()).Should().Match<(double X1, double Y1, double X2, double Y2)>(
+            line => Near(line.X1, 30) && Near(line.Y1, 60) && Near(line.X2, 70) && Near(line.Y2, 60));
+
+        await DragPitchAsync(50, 60, 95, 60);
+        Ends(await ReadAsync()).Should().Match<(double X1, double Y1, double X2, double Y2)>(
+            line => Near(line.X1, 60) && Near(line.X2, 100), "it stops at the edge without changing length");
+
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Undo" }).ClickAsync();
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Undo" }).ClickAsync();
+        Ends(await ReadAsync()).X1.Should().BeApproximately(20, 1.5);
+
+        static (double X1, double Y1, double X2, double Y2) Ends(JsonElement diagram)
+        {
+            JsonElement line = diagram.GetProperty("steps")[0].GetProperty("lines")[0];
+            return (line.GetProperty("x1").GetDouble(), line.GetProperty("y1").GetDouble(),
+                line.GetProperty("x2").GetDouble(), line.GetProperty("y2").GetDouble());
+        }
+    }
+
+    [Fact]
     public async Task KeyboardAlone_CanPlaceMoveJoinAndDelete()
     {
         await OpenAsync();

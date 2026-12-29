@@ -47,7 +47,7 @@ internal sealed class CreateResourceCommandHandler(
 
     private async Task<Result<StoredFile>> StoreAsync(ResourceUpload file, CancellationToken cancellationToken)
     {
-        if (!storage.IsAvailable)
+        if (!await storage.IsAvailableAsync(cancellationToken))
         {
             return Result.Failure<StoredFile>(ResourceErrors.StorageUnavailable);
         }

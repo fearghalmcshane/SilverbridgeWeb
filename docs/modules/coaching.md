@@ -69,7 +69,7 @@ Schema `coaching`: `drills` and `resources`. Drawings are JSON in the drill's ro
 Files go to a **private** Blob container, `coaching-files`. Nobody gets a storage URL: the browser asks the WebUI for `/coaching/files/{id}`, which passes the request to the API with the coach's own token. See [blob storage](../integrations/blob-storage.md#coaching-files).
 
 - At most 20 MB: PDF, Word, Excel, PowerPoint, JPEG, PNG and WebP. The first bytes must match the extension. Videos are linked, not uploaded.
-- Without the `coachingFiles` connection string the site still runs. Guides, links and drills work, and uploading a file gives a message that storage isn't set up.
+- Without the `coachingFiles` connection string, or while the container can't be confirmed as private, the site still runs. Guides, links and drills work, and uploading a file gives a message that storage isn't available.
 
 ## Configuration
 

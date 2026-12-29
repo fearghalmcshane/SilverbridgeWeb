@@ -121,7 +121,7 @@
         {
             await action();
         }
-        catch (HttpRequestException)
+        catch (Exception exception) when (IsApiFailure(exception))
         {
             _error = "That didn't work. Refresh the page to see who is a coach now, then try again.";
         }

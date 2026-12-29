@@ -20,7 +20,7 @@ public static class ResourceErrors
         Error.Problem("Resources.FileTooLarge", "The file is larger than 20 MB.");
 
     public static readonly Error StorageUnavailable =
-        Error.Problem("Resources.StorageUnavailable", "File uploads aren't set up on this site yet. You can still add guides and links.");
+        Error.Problem("Resources.StorageUnavailable", "File storage isn't available at the moment. You can still add guides and links.");
 
     public static Error NotFound(Guid resourceId) =>
         Error.NotFound("Resources.NotFound", $"The resource with the identifier {resourceId} was not found");

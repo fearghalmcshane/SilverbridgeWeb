@@ -3,8 +3,11 @@ namespace SilverbridgeWeb.Modules.Coaching.Application.Abstractions.Storage;
 /// <summary>Private file storage. Nothing here returns a public address.</summary>
 public interface ICoachingFileStorage
 {
-    /// <summary><see langword="false"/> until the site has a storage connection string.</summary>
-    bool IsAvailable { get; }
+    /// <summary>
+    /// Whether files can be used: the site has a storage connection string, and the container is known to be private.
+    /// Check this before using a file.
+    /// </summary>
+    Task<bool> IsAvailableAsync(CancellationToken cancellationToken);
 
     /// <returns>The name to store and read the file by.</returns>
     Task<string> UploadAsync(Stream content, string extension, string contentType, CancellationToken cancellationToken);
