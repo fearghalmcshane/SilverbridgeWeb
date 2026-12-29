@@ -77,6 +77,49 @@ public sealed class DrillBoardBrowserTests(HarnessFixture harness) : PageTest
     }
 
     [Fact]
+    public async Task ConeColour_IsChosenBeforePlacingOrByTappingACone()
+    {
+        await OpenAsync();
+        ILocator colours = Page.GetByRole(AriaRole.Group, new() { Name = "Cone colour" });
+        await Expect(colours).ToBeHiddenAsync();
+
+        await ToolAsync("Cone");
+        await ClickPitchAsync(20, 40);
+        await ToolAsync("Blue");
+        await ClickPitchAsync(50, 40);
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Add step" }).ClickAsync();
+        (await ColoursAsync(0)).Should().Equal(["Orange", "Blue"], "choosing blue is for the next cone, not the last one");
+
+        await ToolAsync("Move");
+        await Expect(colours).ToBeHiddenAsync();
+        await ClickPitchAsync(20, 40);
+        await ToolAsync("Red");
+        (await ColoursAsync(0)).Should().Equal("Red", "Blue");
+        (await ColoursAsync(1)).Should().Equal(["Red", "Blue"], "a cone keeps its colour for the whole drill");
+
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Undo" }).ClickAsync();
+        (await ColoursAsync(0)).Should().Equal("Orange", "Blue");
+
+        async Task<IEnumerable<string?>> ColoursAsync(int step) =>
+            (await ReadAsync()).GetProperty("steps")[step].GetProperty("tokens").EnumerateArray()
+                .Select(token => token.GetProperty("colour").GetString()).ToArray();
+    }
+
+    [Fact]
+    public async Task Viewer_DescribesConesByColour()
+    {
+        await OpenAsync("view", """
+            {"pitch":"Half","steps":[{"note":null,"lines":[],"tokens":[
+              {"id":"a","kind":"Player","label":"1","x":10,"y":50},
+              {"id":"b","kind":"Cone","label":null,"x":20,"y":50},
+              {"id":"c","kind":"Cone","label":null,"x":30,"y":50,"colour":"Orange"},
+              {"id":"d","kind":"Cone","label":null,"x":40,"y":50,"colour":"Blue"}]}]}
+            """);
+
+        await Expect(Page.GetByRole(AriaRole.Img, new() { Name = "Shows 1 player, 2 orange cones, 1 blue cone." })).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task KeyboardAlone_CanPlaceMoveJoinAndDelete()
     {
         await OpenAsync();

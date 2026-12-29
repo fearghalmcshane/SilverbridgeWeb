@@ -37,6 +37,7 @@ public sealed record DrillDiagram(PitchType Pitch, IReadOnlyList<DrillStep> Step
         token is { Id.Length: > 0 and <= MaxIdLength } &&
         Enum.IsDefined(token.Kind) &&
         (token.Label?.Length ?? 0) <= MaxLabelLength &&
+        (token.Colour is not { } colour || token.Kind == TokenKind.Cone && Enum.IsDefined(colour)) &&
         IsOnPitch(token.X) && IsOnPitch(token.Y);
 
     private static bool IsValid(DrillLine line) =>

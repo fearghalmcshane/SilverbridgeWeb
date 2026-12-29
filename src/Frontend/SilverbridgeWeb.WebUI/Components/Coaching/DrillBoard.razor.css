@@ -43,6 +43,10 @@
     gap: .375rem;
 }
 
+.drill-board ::deep .drill-board__group[hidden] {
+    display: none;
+}
+
 .drill-board ::deep button,
 .drill-board ::deep select,
 .drill-board ::deep input,
