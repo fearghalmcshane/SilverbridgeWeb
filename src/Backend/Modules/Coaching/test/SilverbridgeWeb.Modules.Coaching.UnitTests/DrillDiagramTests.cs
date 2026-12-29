@@ -4,6 +4,27 @@ namespace SilverbridgeWeb.Modules.Coaching.UnitTests;
 
 public sealed class DrillDiagramTests
 {
+    [Theory]
+    [InlineData(TokenKind.Cone, ConeColour.Blue, true)]
+    [InlineData(TokenKind.Cone, (ConeColour)9, false)]
+    [InlineData(TokenKind.Player, ConeColour.Blue, false)]
+    public void Colour_IsOnlyForCones(TokenKind kind, ConeColour colour, bool isValid)
+    {
+        DrillDiagram diagram = With(new DrillToken("a", kind, null, 10, 20, colour), new DrillLine(LineKind.Run, 10, 20, 30, 40));
+
+        Assert.Equal(isValid, diagram.IsValid());
+        Assert.Equal(colour, DrillDiagram.FromJson(diagram.ToJson()).Steps[0].Tokens[0].Colour);
+    }
+
+    [Fact]
+    public void Json_FromBeforeConesHadColoursStillLoads()
+    {
+        var diagram = DrillDiagram.FromJson("""{"pitch":"Half","steps":[{"note":null,"tokens":[{"id":"a","kind":"Cone","label":null,"x":1,"y":2}],"lines":[]}]}""");
+
+        Assert.True(diagram.IsValid());
+        Assert.Null(diagram.Steps[0].Tokens[0].Colour);
+    }
+
     [Fact]
     public void Json_SurvivesTheRoundTrip()
     {

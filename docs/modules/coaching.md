@@ -15,7 +15,7 @@ It holds nothing about players. Squads, players and their profiles belong in a s
 | Type | Behaviour |
 |---|---|
 | [`Drill`](../../src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Domain/Drills/Drill.cs) | Part of session, setting, focus (flags, at least one), time, numbers, equipment, instructions, and an optional drawing. A copy is a new draft that belongs to whoever made it. |
-| [`DrillDiagram`](../../src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Domain/Drills/DrillDiagram.cs) | A pitch and up to 12 steps, each with tokens (players, opponents, balls, cones…), lines (run, pass, solo, shot) and a note. Positions are percentages of the pitch. A token keeps its ID from step to step, which is how it is animated. |
+| [`DrillDiagram`](../../src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Domain/Drills/DrillDiagram.cs) | A pitch and up to 12 steps, each with tokens (players, opponents, balls, cones…), lines (run, pass, solo, shot) and a note. Positions are percentages of the pitch. A token keeps its ID from step to step, which is how it is animated. Cones can have a colour. |
 | [`Resource`](../../src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Domain/Resources/Resource.cs) | A `Guide` (Markdown), a `Link` or a `File`, with a category. The kind and the file can't be changed later. |
 | [`Publication`](../../src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Domain/Library/Publication.cs) | Status, author and version of a drill or resource, and **every rule about who may see or do what**. |
 | [`Audience`](../../src/Backend/Modules/Coaching/SilverbridgeWeb.Modules.Coaching.Domain/Library/Audience.cs) | Code, group and an age range. 21 stands for every adult team. |
@@ -91,5 +91,5 @@ Pages are in `Pages/Coaching/`: `/coaching/drills`, `/coaching/resources` (each 
 
 ## Gotchas
 
-- The limits on a drawing are in both `DrillDiagram` and `drillBoard.js`. Change them together.
+- The limits on a drawing, and the cone colours, are in both the Domain (`DrillDiagram`, `ConeColour`) and `drillBoard.js`. Change them together.
 - Enums are stored as text, except `DrillFocus`, which is stored as a number because it is a set of flags. Don't renumber it.

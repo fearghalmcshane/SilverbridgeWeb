@@ -27,6 +27,15 @@ const TOKENS = {
     Goal: { name: "Goal", plural: "goals" }
 };
 
+// The dark ones have a white edge, so that they stand out from the grass.
+const CONE_COLOURS = {
+    Orange: { fill: "#ff8a1f", edge: "#18213b" },
+    Yellow: { fill: "#ffe600", edge: "#18213b" },
+    Red: { fill: "#d3202f", edge: "#fff" },
+    Blue: { fill: "#1d6fe0", edge: "#fff" },
+    White: { fill: "#fff", edge: "#18213b" }
+};
+
 const LINES = {
     Run: { name: "Run", meaning: "run without the ball" },
     Pass: { name: "Pass", meaning: "pass" },
@@ -47,6 +56,7 @@ class DrillBoard {
         this.diagram = readDiagram(diagram);
         this.stepIndex = 0;
         this.tool = "Move";
+        this.coneColour = "Orange";
         this.selected = null;
         this.pendingStart = null;
         this.preview = null;
@@ -146,12 +156,21 @@ class DrillBoard {
         this.labelInput.addEventListener("change", () => { this.labelSnapshotTaken = false; });
         this.labelField = html("label", { class: "drill-board__label" }, "Number or letters ", this.labelInput);
 
+        this.colourButtons = {};
+        this.colourGroup = group("Cone colour", ...Object.keys(CONE_COLOURS).map(colour => {
+            const button = this.button(colour, () => this.chooseConeColour(colour));
+            button.prepend(icon("Cone", colour));
+            this.colourButtons[colour] = button;
+            return button;
+        }));
+
         this.root.append(
             html("div", { class: "drill-board__tools" },
                 group("Pitch", pitchPicker),
                 group("Place", ...Object.entries(TOKENS).map(([key, token]) => toolButton(key, token.name))),
                 group("Draw", ...Object.entries(LINES).map(([key, line]) => toolButton(key, line.name, `Draw a ${line.meaning}`))),
-                group("Change", toolButton("Move", "Move"), this.deleteButton, this.undoButton, this.redoButton, this.labelField)));
+                group("Change", toolButton("Move", "Move"), this.deleteButton, this.undoButton, this.redoButton, this.labelField),
+                this.colourGroup));
 
         this.hint = html("p", { class: "drill-board__hint", role: "status" });
         this.root.append(this.hint);
@@ -294,8 +313,11 @@ class DrillBoard {
         }
         this.change(() => {
             const token = { id: this.newId(), kind, label: this.newLabel(kind), x: round(point.x), y: round(point.y) };
+            if (kind === "Cone") {
+                token.colour = this.coneColour;
+            }
             this.step.tokens.push(token);
-            this.selected = { token: token.id };
+            this.selected = { token: token.id, isNew: true };
         });
     }
 
@@ -337,6 +359,31 @@ class DrillBoard {
         }
         this.drawPitch();
         this.refreshButtons();
+    }
+
+    /**
+     * Sets the colour of the next cones, and of a cone that was tapped. A cone that was only just placed keeps its colour,
+     * so that a coach can put down a few of one colour and then a few of another.
+     */
+    chooseConeColour(colour) {
+        this.coneColour = colour;
+        const token = this.selectedToken();
+        if (token?.kind === "Cone" && !this.selected.isNew) {
+            this.change(() => {
+                // Like a player's number, a cone's colour is the same for the whole drill.
+                for (const step of this.diagram.steps) {
+                    const same = step.tokens.find(candidate => candidate.id === token.id);
+                    if (same) {
+                        same.colour = colour;
+                    }
+                }
+            });
+            this.say(`Changed to a ${describe(token)}.`);
+        } else {
+            this.selected = null;
+            this.draw();
+            this.say(`The next cones will be ${colour.toLowerCase()}. Tap a cone to change its colour.`);
+        }
     }
 
     addLine(kind, start, end) {
@@ -817,6 +864,16 @@ class DrillBoard {
         if (token && this.labelInput !== document.activeElement) {
             this.labelInput.value = token.label ?? "";
         }
+
+        // Not during a drag: showing the colours moves the pitch.
+        const isCone = token?.kind === "Cone";
+        if (!this.drag) {
+            this.colourGroup.hidden = !isCone && this.tool !== "Cone";
+        }
+        const colour = isCone && !this.selected.isNew ? coneColourOf(token) : this.coneColour;
+        for (const [key, button] of Object.entries(this.colourButtons)) {
+            button.setAttribute("aria-pressed", String(key === colour));
+        }
     }
 
     summary() {
@@ -967,9 +1024,11 @@ function drawToken(token, { x, y }, radius, isSelected) {
         case "Ball":
             drawn.append(svg("circle", { r: r * 0.5, fill: "#fff", stroke: "#18213b", "stroke-width": r * 0.18 }));
             break;
-        case "Cone":
-            drawn.append(svg("path", { d: `M0 ${-r * 0.7}L${r * 0.65} ${r * 0.55}H${-r * 0.65}Z`, fill: "#ff8a1f", stroke: "#18213b", "stroke-width": r * 0.1 }));
+        case "Cone": {
+            const { fill, edge } = CONE_COLOURS[coneColourOf(token)];
+            drawn.append(svg("path", { d: `M0 ${-r * 0.7}L${r * 0.65} ${r * 0.55}H${-r * 0.65}Z`, fill, stroke: edge, "stroke-width": r * 0.1 }));
             break;
+        }
         case "Goal":
             drawn.append(svg("path", { d: `M${-r * 1.3} ${-r * 1.2}V${r}M${r * 1.3} ${-r * 1.2}V${r}M${-r * 1.3} 0H${r * 1.3}`, fill: "none", stroke: "#fff", "stroke-width": r * 0.3 }));
             break;
@@ -1021,20 +1080,28 @@ function drawLine(kind, from, to, radius, endsOnToken, isSelected) {
 }
 
 /** The same drawing as on the pitch, for the buttons and the legend. */
-function icon(key) {
+function icon(key, colour) {
     const drawing = svg("svg", { viewBox: "0 0 24 24", class: "drill-board__icon", "aria-hidden": "true", focusable: "false" });
     drawing.append(svg("rect", { width: 24, height: 24, rx: 4, fill: "#2f6d3c" }));
     if (key in LINES) {
         drawing.append(drawLine(key, { x: 2, y: 12 }, { x: 22, y: 12 }, 6, false, false));
     } else if (key in TOKENS) {
-        drawing.append(drawToken({ id: "icon", kind: key, label: null }, { x: 12, y: 12 }, 7, false));
+        drawing.append(drawToken({ id: "icon", kind: key, label: null, colour }, { x: 12, y: 12 }, 7, false));
     } else {
         drawing.append(svg("path", { d: "M12 3V21M3 12H21M9 6L12 3L15 6M9 18L12 21L15 18M6 9L3 12L6 15M18 9L21 12L18 15", fill: "none", stroke: "#fff", "stroke-width": 1.6 }));
     }
     return drawing;
 }
 
+/** Cones drawn before they had colours are orange. */
+function coneColourOf(token) {
+    return token.colour in CONE_COLOURS ? token.colour : "Orange";
+}
+
 function describe(token) {
+    if (token.kind === "Cone") {
+        return `${coneColourOf(token).toLowerCase()} cone`;
+    }
     return `${TOKENS[token.kind].name.toLowerCase()}${token.label && token.kind !== "Coach" ? ` ${token.label}` : ""}`;
 }
 
