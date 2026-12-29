@@ -60,6 +60,20 @@ public sealed class AiSocialDraftGeneratorTests
         Assert.Equal(expected, result.Value);
     }
 
+    [Fact]
+    public async Task GenerateAsync_RemovesEmoji_FromASombreLaidOutPost_InBothLanguages()
+    {
+        using var client = new FakeChatClient(messages => Answer(messages[0].Text == DraftPrompt.TranslatorSystem
+            ? "AIFREANN CUIMHNEACHÁIN\n\n📅 Dé hAoine\n🕒 8 i.n."
+            : """{"title":"Memorial Mass","teams":"","competition":"","date":"Friday","time":"8pm","place":"","referee":"","price":"","closing":""}"""));
+
+        Result<string> result = await GenerateAsync(
+            client,
+            new SocialPostBrief(SocialPostType.Event, "Memorial Mass Friday 8pm.", SocialPostTone.Sombre, IncludeIrish: true));
+
+        Assert.Equal("AIFREANN CUIMHNEACHÁIN\n\nDé hAoine\n8 i.n.\n\n—\n\nMEMORIAL MASS\n\nFriday\n8pm", result.Value);
+    }
+
     [Theory]
     [InlineData(SocialChannel.Facebook, "Give blood on Friday.\n\nhttps://example.com/post")]
     [InlineData(SocialChannel.Instagram, "Give blood on Friday.")]
@@ -150,6 +164,14 @@ public sealed class AiSocialDraftGeneratorTests
     [InlineData("1. Seán Ó Murchú", false)]
     public void KeepsTheFacts_RefusesATranslatedPlayer(string line, bool isKept) =>
         Assert.Equal(isKept, DraftText.KeepsTheFacts("TEAM NEWS\n\n1. Sean Murphy", $"SCÉALA FOIRNE\n\n{line}"));
+
+    [Theory]
+    [InlineData("Tickets £5, doors 5pm", "Doirse 5 i.n., ticéid £5", true)]
+    [InlineData("Tickets £5, doors 5pm", "Ticéid £5", false)]
+    [InlineData("We won 2-11 to 1-09", "Bhuamar 2-11 in aghaidh 1-09", true)]
+    [InlineData("We won 2-11 to 1-09", "Bhuamar 11-2 in aghaidh 1-09", false)]
+    public void KeepsTheFacts_CountsRepeatedNumbers_AndKeepsScoresWhole(string english, string irish, bool isKept) =>
+        Assert.Equal(isKept, DraftText.KeepsTheFacts(english, irish));
 
     [Fact]
     public async Task GenerateAsync_ReportsUnavailable_WhenTheAiCannotBeReached()

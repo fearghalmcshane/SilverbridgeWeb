@@ -79,9 +79,6 @@ internal sealed class AiSocialDraftGenerator(
                 SocialPostType.TeamLineout =>
                     LayOut<LineoutFacts>(text, facts => TeamLineoutLayout.Build(facts, brief.Points, channel)),
                 SocialPostType.Result => LayOut<ResultFacts>(text, facts => ResultPostLayout.Build(facts, brief.Points, channel)),
-
-                // A small model adds emoji to bad news despite the instruction.
-                _ when DraftPrompt.IsPlain(type) || brief.Tone == SocialPostTone.Sombre => DraftText.WithoutEmojiOrHashtags(text),
                 _ => text
             };
 
@@ -107,8 +104,13 @@ internal sealed class AiSocialDraftGenerator(
                 draft = DraftText.Paragraphs(irish, "—", draft);
             }
 
-            // Links don't work in an Instagram caption.
-            return channel == SocialChannel.Instagram ? draft : DraftText.Paragraphs(draft, brief.Link);
+            // The layouts have emoji of their own, and a small model adds them to bad news despite the instruction.
+            if (DraftPrompt.IsPlain(type) || brief.Tone == SocialPostTone.Sombre)
+            {
+                draft = DraftText.WithoutEmojiOrHashtags(draft);
+            }
+
+            return DraftText.ShowsLinks(channel) ? DraftText.Paragraphs(draft, brief.Link) : draft;
         }
         catch (ClientResultException exception) when (exception.Status is >= 400 and < 500 and not 408 and not 429)
         {

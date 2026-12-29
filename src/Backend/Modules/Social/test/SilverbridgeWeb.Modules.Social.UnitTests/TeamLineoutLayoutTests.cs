@@ -48,6 +48,8 @@ public sealed class TeamLineoutLayoutTests
 
     [Theory]
     [InlineData("Sean Murphy,Pat Kelly,Joe Smith")]
+    [InlineData("Sean Murphy,Pat Kelly,Sean Kelly")]
+    [InlineData("Sean Murphy,Pat Kelly,Joe")]
     [InlineData("Sean Murphy,Pat Kelly,Pat Kelly")]
     [InlineData("")]
     public void Build_Fails_WhenANameIsWrongRepeatedOrMissing(string players) => Assert.Null(TeamLineoutLayout.Build(
@@ -55,9 +57,24 @@ public sealed class TeamLineoutLayoutTests
         Brief,
         SocialChannel.Facebook));
 
-    [Fact]
-    public void Build_Fails_WhenANumberedPlayerIsLeftOut() => Assert.Null(TeamLineoutLayout.Build(
-        Facts with { Players = ["Sean Murphy", "Pat Kelly"], Subs = [] },
+    [Theory]
+    [InlineData("Sean Murphy,Pat Kelly", "")]
+    [InlineData("Sean Murphy,Pat Kelly", "Tom Hearty,Dan Quinn")]
+    [InlineData("Sean Murphy,Pat Kelly", "Joe Byrne,Tom Hearty,Dan Quinn")]
+    [InlineData("Sean Murphy,Pat Kelly,Joe Byrne,Tom Hearty", "Dan Quinn")]
+    public void Build_Fails_WhenAStarterIsMissingOrMixedUpWithTheSubs(string players, string subs) => Assert.Null(TeamLineoutLayout.Build(
+        Facts with { Players = players.Split(','), Subs = subs.Split(',', StringSplitOptions.RemoveEmptyEntries) },
         Brief,
         SocialChannel.Facebook));
+
+    [Fact]
+    public void Build_KeepsEachPlayersOwnNumber_WhateverOrderTheAiUses()
+    {
+        string? post = TeamLineoutLayout.Build(
+            new LineoutFacts { Players = ["Joe O'Hare", "Pat Kelly", "Sean Murphy"], Subs = ["Tom Hearty"] },
+            "Team and subs for Sunday at 7. Best of luck!\r\n1. Sean Murphy (c)\r\n2. Pat Kelly\r\n4. Joe O’Hare\r\nSubs:\r\n16. Tom Hearty",
+            SocialChannel.WhatsApp);
+
+        Assert.Contains("\n\n1. Sean Murphy\n2. Pat Kelly\n4. Joe O'Hare\n\nSubs: Tom Hearty\n\n", post, StringComparison.Ordinal);
+    }
 }

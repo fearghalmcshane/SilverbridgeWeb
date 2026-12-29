@@ -32,6 +32,14 @@ public sealed class DraftPromptTests
     }
 
     [Fact]
+    public void User_DoesNotPointToALink_OnInstagram() => Assert.DoesNotContain(
+        "Someone else's post",
+        DraftPrompt.User(
+            SocialChannel.Instagram,
+            new SocialPostBrief(SocialPostType.News, "Blood drive in the hall.", Link: "https://example.com/post")),
+        StringComparison.Ordinal);
+
+    [Fact]
     public void User_NeverGivesTheAiTheLink()
     {
         string prompt = DraftPrompt.User(

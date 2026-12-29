@@ -161,7 +161,7 @@ internal static class DraftPrompt
     {
         SocialPostType type = TypeFor(brief);
         string notes = $"Notes:\n{brief.Points}";
-        string? link = brief.Link is null
+        string? link = brief.Link is null || !DraftText.ShowsLinks(channel)
             ? null
             : "Someone else's post is shown under your text. Finish by pointing people to it in a few words, such as \"Details below\".";
 
