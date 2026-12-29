@@ -9,11 +9,25 @@ namespace SilverbridgeWeb.Modules.Social.Infrastructure.Drafting;
 /// </summary>
 internal static partial class UpcomingPostLayout
 {
-    public static string Build(UpcomingFacts facts, string brief, SocialChannel channel)
+    public static string Build(UpcomingFacts facts, string brief, SocialPostType type, SocialChannel channel)
+    {
+        bool isMatch = type == SocialPostType.Fixture && NamesTeams(facts, new BriefFacts(brief));
+
+        return DraftText.Paragraphs(
+            isMatch ? "FIXTURE" : DraftText.WithoutEmojiOrHashtags(facts.Title).ToUpperInvariant(),
+            Details(facts, brief, isMatch),
+            DraftText.WithoutEmojiOrHashtags(facts.Closing),
+            isMatch ? DraftText.SignOff : null,
+            DraftText.Hashtags(channel));
+    }
+
+    /// <summary>Whether the AI found two teams, and both are in the brief.</summary>
+    public static bool NamesTeams(UpcomingFacts facts, BriefFacts known) => Teams().IsMatch(facts.Teams) && known.Contains(facts.Teams);
+
+    /// <summary>One emoji line for each detail that is in the brief.</summary>
+    public static string Details(UpcomingFacts facts, string brief, bool isMatch)
     {
         var known = new BriefFacts(brief);
-        bool isMatch = Match().IsMatch(brief) && Teams().IsMatch(facts.Teams) && known.Contains(facts.Teams);
-
         string? time = facts.Time.Any(char.IsAsciiDigit) ? known.Checked(facts.Time) : null;
 
         string?[] details =
@@ -27,14 +41,7 @@ internal static partial class UpcomingPostLayout
             facts.Price.Any(char.IsAsciiDigit) ? Line("🎟️", known.Checked(facts.Price)) : null
         ];
 
-        string title = isMatch ? "FIXTURE" : DraftText.WithoutEmojiOrHashtags(facts.Title).ToUpperInvariant();
-
-        return DraftText.Paragraphs(
-            title,
-            string.Join('\n', details.OfType<string>()),
-            DraftText.WithoutEmojiOrHashtags(facts.Closing),
-            isMatch ? DraftText.SignOff : null,
-            DraftText.Hashtags(channel));
+        return string.Join('\n', details.OfType<string>());
     }
 
     private static string? Line(string emoji, string? value) => value is null ? null : $"{emoji} {value}";
@@ -56,12 +63,6 @@ internal static partial class UpcomingPostLayout
 
         return Home().IsMatch(brief) ? "Home" : null;
     }
-
-    [GeneratedRegex(
-        @"\b(v|vs|versus|against|away to|home to|at home)\b",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
-        matchTimeoutMilliseconds: 1000)]
-    private static partial Regex Match();
 
     [GeneratedRegex(@"\S\s+v\s+\S", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex Teams();

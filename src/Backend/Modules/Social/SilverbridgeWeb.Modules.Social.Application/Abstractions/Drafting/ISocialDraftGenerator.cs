@@ -11,6 +11,6 @@ public interface ISocialDraftGenerator
     Task<Result<string>> GenerateAsync(
         Guid attemptId,
         SocialChannel channel,
-        string brief,
+        SocialPostBrief brief,
         CancellationToken cancellationToken = default);
 }

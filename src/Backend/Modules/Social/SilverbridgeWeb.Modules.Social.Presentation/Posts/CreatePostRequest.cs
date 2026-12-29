@@ -22,7 +22,11 @@ internal sealed class CreatePostRequest : IEndpoint
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
         app.MapPost("social/requests", async Task<IResult> (
+            [FromForm] SocialPostType type,
             [FromForm] string brief,
+            [FromForm] SocialPostTone? tone,
+            [FromForm] string? link,
+            [FromForm] bool? includeIrish,
             [FromForm] SocialChannel[] channels,
             [FromForm] string? imageAltText,
             IFormFile? image,
@@ -52,7 +56,7 @@ internal sealed class CreatePostRequest : IEndpoint
 
             Result<Guid> result = await sender.Send(
                 new CreatePostRequestCommand(
-                    brief,
+                    new SocialPostBrief(type, brief, tone, link, includeIrish ?? false),
                     channels,
                     jpeg is null ? (ReadOnlyMemory<byte>?)null : jpeg, // A null array would otherwise convert to an empty photo.
                     imageAltText,

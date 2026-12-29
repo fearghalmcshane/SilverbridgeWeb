@@ -37,6 +37,18 @@ legend,
     max-width: 100%;
 }
 
+.new-social-post-form__example {
+    border-inline-start: 3px solid var(--mud-palette-primary);
+    margin-top: 0.75rem;
+    padding-inline-start: 0.75rem;
+}
+
+.new-social-post-form__example p {
+    color: var(--mud-palette-text-secondary);
+    margin: 0;
+    white-space: pre-line;
+}
+
 .new-social-post-form__actions {
     display: flex;
     flex-wrap: wrap;

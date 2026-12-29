@@ -118,11 +118,11 @@ public sealed class SocialHost : IAsyncLifetime
         public async Task<Result<string>> GenerateAsync(
             Guid attemptId,
             SocialChannel channel,
-            string brief,
+            SocialPostBrief brief,
             CancellationToken cancellationToken = default)
         {
             await DuringCall();
-            return $"{channel}: {brief}";
+            return $"{channel} {brief.Type} {brief.Tone}: {brief.Points} {brief.Link}{(brief.IncludeIrish ? " in Irish" : null)}";
         }
     }
 

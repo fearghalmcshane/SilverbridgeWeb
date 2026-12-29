@@ -38,7 +38,12 @@
         <section>
             <SectionHeader Title="What was asked for" />
             <p class="review-brief__text">@_request.Brief</p>
-            <MudText Typo="Typo.caption" Color="Color.Secondary">@_request.RequestedByName · @Format(_request.CreatedAtUtc)</MudText>
+            @if (_request.Link is not null)
+            {
+                <p class="review-brief__text">Link: @_request.Link</p>
+            }
+            <MudText Typo="Typo.caption" Color="Color.Secondary">
+                @SocialPostDisplay.LabelFor(_request.Type)@(_request.Tone is null ? null : $" · {_request.Tone} tone")@(_request.IncludeIrish ? " · Irish and English" : null) · @_request.RequestedByName · @Format(_request.CreatedAtUtc)</MudText>
         </section>
 
         <div class="review-posts">

@@ -16,7 +16,7 @@ partial class SocialDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216235419_Initial";
+    public override string LastMigrationId => "20261223011320_AddIncludeIrish";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -155,6 +155,15 @@ partial class SocialDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(500)")
                     .HasColumnName("image_alt_text");
 
+                b.Property<bool>("IncludeIrish")
+                    .HasColumnType("boolean")
+                    .HasColumnName("include_irish");
+
+                b.Property<string>("Link")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("link");
+
                 b.Property<string>("RequestedByName")
                     .IsRequired()
                     .HasMaxLength(200)
@@ -175,6 +184,17 @@ partial class SocialDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(50)
                     .HasColumnType("character varying(50)")
                     .HasColumnName("source_type");
+
+                b.Property<string>("Tone")
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("tone");
+
+                b.Property<string>("Type")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("character varying(20)")
+                    .HasColumnName("type");
 
                 b.HasKey("Id")
                     .HasName("pk_social_post_requests");

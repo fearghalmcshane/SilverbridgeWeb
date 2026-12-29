@@ -16,7 +16,9 @@ public sealed class SocialFlowPostgreSqlTests(SocialHost host) : IClassFixture<S
         await DraftAllAsync();
 
         JsonElement[] posts = await GetPostsAsync(id);
-        Assert.Equal(["Facebook: Bingo on Friday", "Instagram: Bingo on Friday"], posts.Select(p => p.GetProperty("content").GetString()));
+        Assert.Equal(
+            ["Facebook Event Happy: Bingo on Friday https://example.com/bingo in Irish", "Instagram Event Happy: Bingo on Friday https://example.com/bingo in Irish"],
+            posts.Select(p => p.GetProperty("content").GetString()));
 
         string url = $"/social/posts/{posts[0].GetProperty("id").GetGuid()}";
         int version = posts[0].GetProperty("version").GetInt32();
@@ -61,6 +63,14 @@ public sealed class SocialFlowPostgreSqlTests(SocialHost host) : IClassFixture<S
     }
 
     [Fact]
+    public async Task Link_ThatIsNotAWebAddress_IsRefused()
+    {
+        using HttpResponseMessage response = await PostAsync(host.Client, ["Facebook"], link: "javascript:alert(1)");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
     public async Task EachAction_NeedsItsOwnPermission()
     {
         using HttpClient reader = host.CreateClientWith("social:read");
@@ -98,11 +108,19 @@ public sealed class SocialFlowPostgreSqlTests(SocialHost host) : IClassFixture<S
         return [.. request.GetProperty("posts").EnumerateArray()];
     }
 
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string[] channels, byte[]? image = null)
+    private static async Task<HttpResponseMessage> PostAsync(
+        HttpClient client,
+        string[] channels,
+        byte[]? image = null,
+        string link = "https://example.com/bingo")
     {
 #pragma warning disable CA2000 // The form disposes the parts added to it.
         using MultipartFormDataContent form = [];
+        form.Add(new StringContent("Event"), "type");
         form.Add(new StringContent("Bingo on Friday"), "brief");
+        form.Add(new StringContent("Happy"), "tone");
+        form.Add(new StringContent(link), "link");
+        form.Add(new StringContent("true"), "includeIrish");
         foreach (string channel in channels)
         {
             form.Add(new StringContent(channel), "channels");

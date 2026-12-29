@@ -36,7 +36,7 @@ internal sealed class SocialApiClient(HttpClient httpClient) : IApiClient
     }
 
     public async Task<Guid> CreateRequestAsync(
-        string brief,
+        SocialPostBrief brief,
         IReadOnlyCollection<SocialChannel> channels,
         byte[]? jpeg,
         string? imageAltText,
@@ -44,7 +44,23 @@ internal sealed class SocialApiClient(HttpClient httpClient) : IApiClient
     {
 #pragma warning disable CA2000 // The form disposes the parts added to it.
         using MultipartFormDataContent form = [];
-        form.Add(new StringContent(brief), "brief");
+        form.Add(new StringContent(brief.Type.ToString()), "type");
+        form.Add(new StringContent(brief.Points), "brief");
+
+        if (brief.Tone is { } tone)
+        {
+            form.Add(new StringContent(tone.ToString()), "tone");
+        }
+
+        if (!string.IsNullOrWhiteSpace(brief.Link))
+        {
+            form.Add(new StringContent(brief.Link), "link");
+        }
+
+        if (brief.IncludeIrish)
+        {
+            form.Add(new StringContent("true"), "includeIrish");
+        }
 
         foreach (SocialChannel channel in channels)
         {
@@ -118,6 +134,29 @@ internal enum SocialChannel
     WhatsApp = 2
 }
 
+internal enum SocialPostType
+{
+    News = 0,
+    Greeting = 1,
+    Congratulations = 2,
+    Fixture = 3,
+    TeamLineout = 4,
+    Result = 5,
+    Event = 6,
+    Cancellation = 7,
+    Bereavement = 8
+}
+
+internal enum SocialPostTone
+{
+    Happy = 0,
+    Excited = 1,
+    Neutral = 2,
+    Sombre = 3
+}
+
+internal sealed record SocialPostBrief(SocialPostType Type, string Points, SocialPostTone? Tone, string? Link, bool IncludeIrish);
+
 internal enum SocialPostStatus
 {
     Drafting = 0,
@@ -130,7 +169,11 @@ internal enum SocialPostStatus
 internal sealed record SocialPostRequestResponse
 {
     public required Guid Id { get; init; }
+    public required SocialPostType Type { get; init; }
     public required string Brief { get; init; }
+    public SocialPostTone? Tone { get; init; }
+    public string? Link { get; init; }
+    public bool IncludeIrish { get; init; }
     public required bool HasImage { get; init; }
     public string? ImageAltText { get; init; }
     public required string RequestedByName { get; init; }

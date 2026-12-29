@@ -20,7 +20,7 @@ public sealed class UpcomingPostLayoutTests
             Referee: "Sean Murphy",
             Closing: "Come out and get behind the lads! 💪");
 
-        string post = UpcomingPostLayout.Build(facts, brief, SocialChannel.Facebook);
+        string post = UpcomingPostLayout.Build(facts, brief, SocialPostType.Fixture, SocialChannel.Facebook);
 
         Assert.Equal(
             """
@@ -53,7 +53,7 @@ public sealed class UpcomingPostLayoutTests
             Referee: "Pat Smith",
             Price: "£5 a head");
 
-        string post = UpcomingPostLayout.Build(facts, brief, SocialChannel.WhatsApp);
+        string post = UpcomingPostLayout.Build(facts, brief, SocialPostType.Event, SocialChannel.WhatsApp);
 
         Assert.Equal("CLUB QUIZ\n\n📅 Friday\n🕒 8pm\n📍 The clubrooms\n🎟️ £5 a head", post);
     }
@@ -64,7 +64,7 @@ public sealed class UpcomingPostLayoutTests
         const string brief = "Minors v Dromintee in the championship quarter final, Wednesday, throw-in 7pm, away.";
         var facts = new UpcomingFacts(Teams: "Minors v Dromintee", Date: "Wednesday", Time: "throw-in 7pm", Place: "Dromintee GAC");
 
-        string post = UpcomingPostLayout.Build(facts, brief, SocialChannel.Instagram);
+        string post = UpcomingPostLayout.Build(facts, brief, SocialPostType.Fixture, SocialChannel.Instagram);
 
         Assert.Contains("⏱️ Throw-in 7pm\n📍 Away", post, StringComparison.Ordinal);
         Assert.DoesNotContain("GAC", post, StringComparison.Ordinal);
@@ -77,7 +77,7 @@ public sealed class UpcomingPostLayoutTests
         const string brief = "Seniors v Clann Eireann, Sunday 3pm. Sean Murphy is doing the teas.";
         var facts = new UpcomingFacts(Teams: "Seniors v Clann Eireann", Referee: "Sean Murphy");
 
-        string post = UpcomingPostLayout.Build(facts, brief, SocialChannel.WhatsApp);
+        string post = UpcomingPostLayout.Build(facts, brief, SocialPostType.Fixture, SocialChannel.WhatsApp);
 
         Assert.DoesNotContain("Referee", post, StringComparison.Ordinal);
     }
@@ -90,7 +90,7 @@ public sealed class UpcomingPostLayoutTests
         const string brief = "Under-12 blitz on Sunday 12 October at 10.30am.";
         var facts = new UpcomingFacts(Title: "Blitz", Date: date, Time: time);
 
-        string post = UpcomingPostLayout.Build(facts, brief, SocialChannel.WhatsApp);
+        string post = UpcomingPostLayout.Build(facts, brief, SocialPostType.Fixture, SocialChannel.WhatsApp);
 
         Assert.DoesNotContain(time == "12.30am" ? "🕒" : "📅", post, StringComparison.Ordinal);
     }
@@ -101,7 +101,7 @@ public sealed class UpcomingPostLayoutTests
         const string brief = "Club quiz Friday 8 pm, £20 a table of four.";
         var facts = new UpcomingFacts(Title: "Club quiz", Time: "8pm", Price: "20 pounds a table of four");
 
-        string post = UpcomingPostLayout.Build(facts, brief, SocialChannel.WhatsApp);
+        string post = UpcomingPostLayout.Build(facts, brief, SocialPostType.Fixture, SocialChannel.WhatsApp);
 
         Assert.Equal("CLUB QUIZ\n\n🕒 8pm\n🎟️ 20 pounds a table of four", post);
     }
@@ -112,7 +112,7 @@ public sealed class UpcomingPostLayoutTests
         const string brief = "Under-12 blitz at home on Saturday at 10am.";
         var facts = new UpcomingFacts(Title: "Under-12 blitz", Teams: "Silverbridge v Mullaghbawn", Time: "10am");
 
-        string post = UpcomingPostLayout.Build(facts, brief, SocialChannel.WhatsApp);
+        string post = UpcomingPostLayout.Build(facts, brief, SocialPostType.Fixture, SocialChannel.WhatsApp);
 
         Assert.Equal("UNDER-12 BLITZ\n\n🕒 10am", post);
     }

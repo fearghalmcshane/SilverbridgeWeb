@@ -4,7 +4,7 @@ using SilverbridgeWeb.Modules.Social.Domain.Posts;
 namespace SilverbridgeWeb.Modules.Social.Application.Posts.CreatePostRequest;
 
 public sealed record CreatePostRequestCommand(
-    string Brief,
+    SocialPostBrief Brief,
     IReadOnlyCollection<SocialChannel> Channels,
     ReadOnlyMemory<byte>? Jpeg,
     string? ImageAltText,
