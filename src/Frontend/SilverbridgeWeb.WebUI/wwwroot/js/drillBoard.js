@@ -877,10 +877,14 @@ class DrillBoard {
     }
 
     summary() {
-        const parts = Object.entries(TOKENS)
-            .map(([kind, token]) => [this.step.tokens.filter(candidate => candidate.kind === kind).length, token])
-            .filter(([count]) => count)
-            .map(([count, token]) => `${count} ${count === 1 ? token.name.toLowerCase() : token.plural}`);
+        const parts = Object.entries(TOKENS).flatMap(([kind, { name, plural }]) => {
+            const tokens = this.step.tokens.filter(token => token.kind === kind);
+            const count = (matching, description = "") =>
+                matching.length ? [`${matching.length} ${description}${matching.length === 1 ? name.toLowerCase() : plural}`] : [];
+            return kind === "Cone"
+                ? Object.keys(CONE_COLOURS).flatMap(colour => count(tokens.filter(token => coneColourOf(token) === colour), `${colour.toLowerCase()} `))
+                : count(tokens);
+        });
         const lines = this.step.lines.length;
         if (lines) {
             parts.push(`${lines} ${lines === 1 ? "movement" : "movements"}`);

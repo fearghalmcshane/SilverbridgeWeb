@@ -106,6 +106,20 @@ public sealed class DrillBoardBrowserTests(HarnessFixture harness) : PageTest
     }
 
     [Fact]
+    public async Task Viewer_DescribesConesByColour()
+    {
+        await OpenAsync("view", """
+            {"pitch":"Half","steps":[{"note":null,"lines":[],"tokens":[
+              {"id":"a","kind":"Player","label":"1","x":10,"y":50},
+              {"id":"b","kind":"Cone","label":null,"x":20,"y":50},
+              {"id":"c","kind":"Cone","label":null,"x":30,"y":50,"colour":"Orange"},
+              {"id":"d","kind":"Cone","label":null,"x":40,"y":50,"colour":"Blue"}]}]}
+            """);
+
+        await Expect(Page.GetByRole(AriaRole.Img, new() { Name = "Shows 1 player, 2 orange cones, 1 blue cone." })).ToBeVisibleAsync();
+    }
+
+    [Fact]
     public async Task KeyboardAlone_CanPlaceMoveJoinAndDelete()
     {
         await OpenAsync();
