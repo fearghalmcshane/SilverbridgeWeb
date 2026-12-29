@@ -1,0 +1,8 @@
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<article class="guide-text">@((MarkupString)GuideRenderer.Render(Markdown))</article>
+
+@code {
+    [Parameter]
+    public string? Markdown { get; set; }
+}

@@ -1,0 +1,236 @@
+@page "/coaching/resources/new"
+@page "/coaching/resources/{Id:guid}/edit"
+@attribute [Authorize]
+@inherits CoachingPage
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Authorization
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<PageTitle>@Heading - Silverbridge Harps GAC</PageTitle>
+
+<NavigationLock ConfirmExternalNavigation="HasChanges" OnBeforeInternalNavigation="ConfirmLeavingAsync" />
+
+<div class="page-container page-container--form resource-form-page">
+    <PageHeader Eyebrow="Resources" Title="@Heading" Description="Only you can see it until you send it for approval." />
+
+    <CoachingState State="State" OnRetry="ReloadAsync" BackHref="/coaching/resources">
+        <div class="resource-form">
+            <PrivacyReminder />
+
+            @if (Id is null)
+            {
+                <fieldset class="resource-form__kinds">
+                    <legend>What are you adding?</legend>
+                    @foreach ((ResourceKind kind, string label, string description) in Kinds)
+                    {
+                        <label>
+                            <input type="radio" name="resource-kind" checked="@(_kind == kind)" @onchange="@(() => _kind = kind)" />
+                            <span><strong>@label</strong> @description</span>
+                        </label>
+                    }
+                </fieldset>
+            }
+
+            <MudTextField T="string" @bind-Value="_content.Title" Label="Name" Variant="Variant.Outlined" MaxLength="120" Immediate="true" />
+            <MudTextField T="string" @bind-Value="_content.Summary" Label="In a sentence" Variant="Variant.Outlined" MaxLength="300" Immediate="true"
+                          HelperText="What it covers. Coaches see this in the list." />
+            <MudSelect T="ResourceCategory" @bind-Value="_content.Category" Label="Topic" Variant="Variant.Outlined" ToStringFunc="@CoachingDisplay.LabelFor">
+                @foreach (ResourceCategory category in Enum.GetValues<ResourceCategory>())
+                {
+                    <MudSelectItem T="ResourceCategory" Value="category">@CoachingDisplay.LabelFor(category)</MudSelectItem>
+                }
+            </MudSelect>
+
+            @if (_kind == ResourceKind.Guide)
+            {
+                <div>
+                    <MudTextField T="string" @bind-Value="_content.Body" Label="Guide" Variant="Variant.Outlined" Lines="14" MaxLength="20000" Immediate="true"
+                                  HelperText="Start a line with ## for a heading or - for a bullet point. Put ** around words to make them bold." />
+                    <MudButton Variant="Variant.Text" Color="Color.Primary" OnClick="@(() => _showPreview = !_showPreview)">
+                        @(_showPreview ? "Hide preview" : "Show preview")
+                    </MudButton>
+                    @if (_showPreview)
+                    {
+                        <div class="resource-form__preview"><GuideText Markdown="@_content.Body" /></div>
+                    }
+                </div>
+            }
+            else if (_kind == ResourceKind.Link)
+            {
+                <MudTextField T="string" @bind-Value="_content.Link" Label="Web address" Variant="Variant.Outlined" InputType="InputType.Url" MaxLength="1000"
+                              Immediate="true" HelperText="Starting with https://. Use this for videos too." />
+            }
+            else if (Id is null)
+            {
+                <div>
+                    <label class="resource-form__label" for="resource-file">File</label>
+                    <InputFile id="resource-file" OnChange="@(args => _file = args.File)" accept=".pdf,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp"
+                               aria-describedby="resource-file-help" />
+                    <p id="resource-file-help">PDF, Word, Excel, PowerPoint, JPG, PNG or WebP, up to 20 MB. Only share what the club is allowed to copy.</p>
+                </div>
+            }
+            else
+            {
+                <p>To replace the file, add it as a new resource and take this one out of the library.</p>
+            }
+
+            <AudienceFields Value="_content.Audience" />
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>
+            }
+
+            <div class="resource-form__actions">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isSaving" OnClick="SaveAsync">
+                    @SaveLabel
+                </MudButton>
+                <MudButton Href="@(Id is null ? "/coaching/resources" : $"/coaching/resources/{Id}")" Variant="Variant.Text">Cancel</MudButton>
+            </div>
+        </div>
+    </CoachingState>
+</div>
+
+@code {
+    private const long MaxFileBytes = 20 * 1024 * 1024;
+
+    private static readonly (ResourceKind Kind, string Label, string Description)[] Kinds =
+    [
+        (ResourceKind.Guide, "A guide", "you write here"),
+        (ResourceKind.Link, "A link", "to a page or video"),
+        (ResourceKind.File, "A file", "such as a PDF or presentation")
+    ];
+
+    private ResourceContent _content = new();
+    private ResourceContent _saved = new();
+    private ResourceKind _kind;
+    private IBrowserFile? _file;
+    private int _version;
+    private bool _showPreview;
+    private bool _isSaving;
+    private bool _isLeaving;
+    private string? _error;
+
+    [Parameter]
+    public Guid? Id { get; set; }
+
+    protected override Guid? RouteId => Id;
+
+    protected override string RequiredPermission => AppPermissions.WriteCoachingLibrary;
+
+    private string Heading => Id is null ? "New resource" : "Edit resource";
+
+    private string SaveLabel => (_isSaving, Id) switch
+    {
+        (true, _) => "Saving...",
+        (_, null) => "Save draft",
+        _ => "Save changes"
+    };
+
+    private bool HasChanges => !_isLeaving && (_file is not null || Snapshot() != _saved);
+
+    protected override async Task<bool> LoadAsync()
+    {
+        _content = new();
+        _kind = default;
+        _file = null;
+        _version = 0;
+        _showPreview = false;
+        _isLeaving = false;
+        _error = null;
+
+        if (Id is { } id)
+        {
+            ResourceDetails? resource = await CoachingApiClient.GetResourceAsync(id);
+            if (resource is not { Publication.CanEdit: true })
+            {
+                return false;
+            }
+
+            _kind = resource.Kind;
+            _content = resource.Content;
+            _version = resource.Publication.Version;
+        }
+
+        _saved = Snapshot();
+        return true;
+    }
+
+    private ResourceContent Snapshot() => _content with { Audience = _content.Audience with { } };
+
+    private async Task SaveAsync()
+    {
+        _error = Validate();
+        if (_error is not null)
+        {
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            Guid id;
+            if (Id is null)
+            {
+                id = await CreateAsync();
+            }
+            else
+            {
+                id = Id.Value;
+                await CoachingApiClient.EditResourceAsync(id, _content, _version);
+            }
+
+            _isLeaving = true;
+            Navigation.NavigateTo($"/coaching/resources/{id}");
+        }
+        catch (Exception exception) when (exception is IOException or JSException || (_file is not null && exception is OperationCanceledException))
+        {
+            _error = "The file didn't finish uploading. Check your connection and try again.";
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            _error = DescribeError(exception);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task<Guid> CreateAsync()
+    {
+        // Only what belongs to the chosen kind, in case the coach filled in one and then changed their mind.
+        ResourceContent content = _content with
+        {
+            Link = _kind == ResourceKind.Link ? _content.Link : null,
+            Body = _kind == ResourceKind.Guide ? _content.Body : null
+        };
+
+        if (_kind != ResourceKind.File)
+        {
+            return await CoachingApiClient.CreateResourceAsync(_kind, content, file: null, fileName: null);
+        }
+
+        await using Stream stream = FileUploadHelper.OpenLimitedReadStream(_file!, MaxFileBytes);
+        return await CoachingApiClient.CreateResourceAsync(_kind, content, stream, _file!.Name);
+    }
+
+    private string? Validate() => _content switch
+    {
+        _ when string.IsNullOrWhiteSpace(_content.Title) => "Give the resource a name.",
+        _ when string.IsNullOrWhiteSpace(_content.Summary) => "Say what the resource covers in a sentence.",
+        _ when _kind == ResourceKind.Guide && string.IsNullOrWhiteSpace(_content.Body) => "Write something in the guide.",
+        _ when _kind == ResourceKind.Link && string.IsNullOrWhiteSpace(_content.Link) => "Enter the web address.",
+        _ when _kind == ResourceKind.File && Id is null && _file is null => "Choose a file to upload.",
+        _ when _kind == ResourceKind.File && _file?.Size > MaxFileBytes => "The file is larger than 20 MB.",
+        _ => null
+    };
+
+    private Task ConfirmLeavingAsync(LocationChangingContext context) =>
+        HasChanges ? ConfirmLeavingAsync(JSRuntime, context) : Task.CompletedTask;
+}

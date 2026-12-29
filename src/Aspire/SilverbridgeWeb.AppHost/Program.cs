@@ -10,6 +10,7 @@ bool isPublishMode = builder.ExecutionContext.IsPublishMode;
 
 IResourceBuilder<IResourceWithConnectionString> silverbridgeDb;
 IResourceBuilder<IResourceWithConnectionString> newsMedia;
+IResourceBuilder<IResourceWithConnectionString> coachingFiles;
 
 if (isPublishMode)
 {
@@ -42,6 +43,10 @@ if (isPublishMode)
     // News media stays in an Azure storage account. The connection string must name its container, e.g.
     // "...;EndpointSuffix=core.windows.net;ContainerName=news-media".
     newsMedia = builder.AddConnectionString("newsMedia");
+
+    // The coaches' files are in a private container of the same account (";ContainerName=coaching-files"). The deploy may
+    // pass an empty value, which turns file uploads off for coaches (see docs/deployment.md).
+    coachingFiles = builder.AddConnectionString("coachingFiles");
 }
 else
 {
@@ -50,14 +55,18 @@ else
         .WithPgAdmin(pgadmin => pgadmin.WithHostPort(5050))
         .AddDatabase("silverbridgeDb");
 
-    // NewsMediaContainerInitializer (News module) makes the container's images publicly readable.
-    newsMedia = builder.AddAzureStorage("storage")
+    IResourceBuilder<Aspire.Hosting.Azure.AzureStorageResource> storage = builder.AddAzureStorage("storage")
         .RunAsEmulator(emulator =>
         {
             emulator.WithDataVolume();
             emulator.WithBlobPort(10000);
-        })
-        .AddBlobContainer("newsMedia", "news-media");
+        });
+
+    // NewsMediaContainerInitializer (News module) makes the container's images publicly readable.
+    newsMedia = storage.AddBlobContainer("newsMedia", "news-media");
+
+    // Private: only the API reads it (CoachingFilesContainerInitializer keeps it that way).
+    coachingFiles = storage.AddBlobContainer("coachingFiles", "coaching-files");
 }
 
 // A fixed volume name when publishing keeps the same volume across deploys (the default name hashes the AppHost path).
@@ -85,6 +94,7 @@ IResourceBuilder<DotnetProjectResource> migrator = builder.AddDotnetProject("sil
 IResourceBuilder<DotnetProjectResource> api = builder.AddDotnetProject("silverbridgeweb-api", "../../Backend/API/SilverbridgeWeb.Api")
     .WithReference(silverbridgeDb)
     .WithReference(newsMedia)
+    .WithReference(coachingFiles)
     .WithReference(redis)
     .WaitFor(redis)
     .WaitForCompletion(migrator)

@@ -27,6 +27,12 @@ public sealed class HarnessFixture : IDisposable
         _application.MapGet("/themePreference.js", () => Results.File(
             Path.Combine(harnessPath, "themePreference.js"),
             "text/javascript"));
+        _application.MapGet("/drill-board", () => Results.File(
+            Path.Combine(harnessPath, "drill-board.html"),
+            "text/html"));
+        _application.MapGet("/drillBoard.js", () => Results.File(
+            Path.Combine(harnessPath, "drillBoard.js"),
+            "text/javascript"));
 
         _application.Urls.Add("http://127.0.0.1:0");
         _application.StartAsync().GetAwaiter().GetResult();

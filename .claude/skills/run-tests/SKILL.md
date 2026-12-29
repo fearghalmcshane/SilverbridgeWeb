@@ -15,12 +15,12 @@ use xUnit v3; FluentAssertions where present; no mocking library.
 |---|---|
 | Anything (always) | `dotnet build` — analyzers and style rules are errors, so the build is the first test |
 | Project references, a new module, cross-module code, `*.IntegrationEvents` | `test/SilverbridgeWeb.ArchitectureTests` (module isolation) |
-| Any code in module `<M>` | `src/Backend/Modules/<M>/test/SilverbridgeWeb.Modules.<M>.ArchitectureTests` (exists for Attendance, Events, Matches, News, Payments, Social, Ticketing, Users) |
-| Domain logic, handlers, validators in Matches / News / Payments / Social | `.../<M>/test/SilverbridgeWeb.Modules.<M>.UnitTests` |
-| EF mappings, migrations, repositories, outbox/inbox, webhooks in Matches / News / Payments / Social / Users | `.../<M>/test/SilverbridgeWeb.Modules.<M>.IntegrationTests` (**Docker required**) |
+| Any code in module `<M>` | `src/Backend/Modules/<M>/test/SilverbridgeWeb.Modules.<M>.ArchitectureTests` (exists for Attendance, Coaching, Events, Matches, News, Payments, Social, Ticketing, Users) |
+| Domain logic, handlers, validators in Coaching / Matches / News / Payments / Social | `.../<M>/test/SilverbridgeWeb.Modules.<M>.UnitTests` |
+| EF mappings, migrations, repositories, outbox/inbox, webhooks in Coaching / Matches / News / Payments / Social / Users | `.../<M>/test/SilverbridgeWeb.Modules.<M>.IntegrationTests` (**Docker required**) |
 | `src/Backend/Common/**` | `test/SilverbridgeWeb.ArchitectureTests` + every module's tests (run the CI command below) |
 | WebUI components, pages, services, webhook relays, `ClubTime`, `Money` | `src/Frontend/test/SilverbridgeWeb.WebUI.ComponentTests` (bUnit) |
-| `wwwroot/js/theme*.js`, harness, layout CSS | `src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests` (Playwright) |
+| `wwwroot/js/theme*.js`, `wwwroot/js/drillBoard.js`, harness, layout CSS | `src/Frontend/test/SilverbridgeWeb.WebUI.BrowserTests` (Playwright) |
 | Team Tally relay ↔ Matches webhook | also `Matches.IntegrationTests` (it hosts the real `TeamTallyWebhookRelay`) |
 | AppHost (`src/Aspire/**`) | no tests — `dotnet build`, then `aspire start` and `aspire describe` (see the `aspire` skill) |
 
@@ -47,7 +47,7 @@ whole solution with a filter, add `--ignore-exit-code 8`. If a single-project ru
 
 ### Integration tests (Testcontainers)
 
-Matches, News, Payments, Social and Users IntegrationTests start `postgres:16-alpine` containers. Check Docker first:
+Coaching, Matches, News, Payments, Social and Users IntegrationTests start `postgres:16-alpine` containers. Check Docker first:
 
 ```bash
 docker info

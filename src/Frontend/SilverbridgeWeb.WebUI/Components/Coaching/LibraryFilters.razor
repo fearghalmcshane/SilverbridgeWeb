@@ -1,0 +1,80 @@
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<div class="library-filters">
+    <div class="library-views" role="group" aria-label="Which items to show">
+        @foreach ((LibraryView view, string label) in GetViews())
+        {
+            <button type="button" aria-pressed="@(Query.View == view ? "true" : "false")" @onclick="@(() => ChangeAsync(() => Query.View = view))">
+                @label
+            </button>
+        }
+    </div>
+
+    <div class="library-filters__fields">
+        <MudTextField T="string" Value="Query.Search" ValueChanged="@(value => ChangeAsync(() => Query.Search = value))"
+                      Label="Search" Variant="Variant.Outlined" DebounceInterval="300" Clearable="true" MaxLength="200"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudSelect T="int?" Value="Query.Age" ValueChanged="@(value => ChangeAsync(() => Query.Age = value))"
+                   Label="Team" Variant="Variant.Outlined" Clearable="true"
+                   ToStringFunc="@(age => age is null ? string.Empty : CoachingDisplay.TeamLabel(age.Value))">
+            @foreach (int age in CoachingDisplay.TeamAges)
+            {
+                <MudSelectItem T="int?" Value="age">@CoachingDisplay.TeamLabel(age)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="PlayerGroup" Value="Query.Group" ValueChanged="@(value => ChangeAsync(() => Query.Group = value))"
+                   Label="Players" Variant="Variant.Outlined" ToStringFunc="@CoachingDisplay.LabelFor">
+            @foreach (PlayerGroup group in Enum.GetValues<PlayerGroup>())
+            {
+                <MudSelectItem T="PlayerGroup" Value="group">@CoachingDisplay.LabelFor(group)</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect T="GaelicCode" Value="Query.Code" ValueChanged="@(value => ChangeAsync(() => Query.Code = value))"
+                   Label="Code" Variant="Variant.Outlined" ToStringFunc="@CoachingDisplay.LabelFor">
+            @foreach (GaelicCode code in Enum.GetValues<GaelicCode>())
+            {
+                <MudSelectItem T="GaelicCode" Value="code">@CoachingDisplay.LabelFor(code)</MudSelectItem>
+            }
+        </MudSelect>
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public LibraryQuery Query { get; set; } = new();
+
+    [Parameter]
+    public bool CanManage { get; set; }
+
+    [Parameter]
+    public int AwaitingReview { get; set; }
+
+    /// <summary>Raised after a filter changes. The query is already back on its first page.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>The filters that only one of the pages has.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private IEnumerable<(LibraryView View, string Label)> GetViews()
+    {
+        yield return (LibraryView.Library, "Library");
+        yield return (LibraryView.Mine, "Mine");
+
+        if (CanManage)
+        {
+            yield return (LibraryView.Review, AwaitingReview > 0 ? $"To approve ({AwaitingReview})" : "To approve");
+            yield return (LibraryView.Archived, "Archived");
+        }
+    }
+
+    private Task ChangeAsync(Action change)
+    {
+        change();
+        Query.Page = 1;
+        return OnChanged.InvokeAsync();
+    }
+}

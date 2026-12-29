@@ -1,0 +1,45 @@
+.coaches-page {
+    padding-block: 2rem 4rem;
+}
+
+.coaches-search {
+    margin-block: 1.5rem 1rem;
+    max-width: 32rem;
+}
+
+.coaches-page h2 {
+    font-size: 1.25rem;
+    margin-block: 1.25rem .75rem;
+}
+
+.coaches-list {
+    background: var(--mud-palette-surface);
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.coaches-list li {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1rem;
+    justify-content: space-between;
+    padding: .75rem 1.25rem;
+}
+
+.coaches-list li + li {
+    border-top: 1px solid var(--mud-palette-divider);
+}
+
+.coaches-list li > div {
+    display: grid;
+    overflow-wrap: anywhere;
+}
+
+.coaches-list span {
+    color: var(--mud-palette-text-secondary);
+    font-size: .875rem;
+}

@@ -1,0 +1,40 @@
+.guide-text {
+    line-height: 1.6;
+    max-width: 70ch;
+    overflow-wrap: anywhere;
+}
+
+/* MudBlazor removes the browser's own spacing. */
+.guide-text ::deep :is(p, ul, ol, table, blockquote) {
+    margin: 0 0 1rem;
+}
+
+.guide-text ::deep :is(ul, ol) {
+    padding-inline-start: 1.5rem;
+}
+
+.guide-text ::deep :is(h2, h3, h4) {
+    line-height: 1.3;
+    margin: 1.5rem 0 .5rem;
+}
+
+.guide-text ::deep img {
+    border-radius: .75rem;
+    height: auto;
+}
+
+.guide-text ::deep table {
+    border-collapse: collapse;
+    display: block;
+    overflow-x: auto;
+}
+
+.guide-text ::deep :is(td, th) {
+    border: 1px solid var(--mud-palette-divider);
+    padding: .5rem .75rem;
+    text-align: start;
+}
+
+.guide-text ::deep a {
+    color: var(--mud-palette-primary);
+}

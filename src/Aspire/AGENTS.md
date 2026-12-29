@@ -7,7 +7,7 @@ These rules add to the root [AGENTS.md](../../AGENTS.md). Use the `aspire` skill
 | Resource | Notes |
 |---|---|
 | `postgres` → database `silverbridgeDb` | Local only: a container with a data volume and pgAdmin on **5050** |
-| `storage` → blob container `newsMedia` (`news-media`) | Local only: the Azurite emulator (blob port **10000**) |
+| `storage` → blob containers `newsMedia` (`news-media`) and `coachingFiles` (`coaching-files`, private) | Local only: the Azurite emulator (blob port **10000**) |
 | `redis` | Container with a data volume |
 | `silverbridgeweb-migrator` | Applies all module migrations (and a Clerk user backfill locally), then exits |
 | `silverbridgeweb-api` | Private. `WaitForCompletion(migrator)`; secrets injected as env vars |
@@ -16,7 +16,7 @@ These rules add to the root [AGENTS.md](../../AGENTS.md). Use the `aspire` skill
 
 **Parameters** (set locally as AppHost user secrets `Parameters:<name>`): `clerk-authority`, `clerk-api-key`, `clerk-webhook-signing-secret`, `team-tally-webhook-signing-secret`, `clerk-client-id`, `clerk-client-secret`, `foireann-primary-api-key`, `foireann-secondary-api-key`, `stripe-secret-key`, `stripe-webhook-signing-secret`.
 
-**Publishing** (`aspire publish`, `isPublishMode` in `Program.cs`) generates a Docker Compose file for Dokploy, for both dev and production. PostgreSQL (`silverbridgeDb`, a Dokploy database service) and blob storage (`newsMedia`) become connection-string parameters, and it adds the parameters `webui-custom-domain`, `test-site`, `contact-email` and `clerk-backfill-on-startup`, forwarded headers, `dokploy-network`, restart policies and `restart: "no"` for the migrator. See [docs/deployment.md](../../docs/deployment.md).
+**Publishing** (`aspire publish`, `isPublishMode` in `Program.cs`) generates a Docker Compose file for Dokploy, for both dev and production. PostgreSQL (`silverbridgeDb`, a Dokploy database service) and blob storage (`newsMedia`, and the optional `coachingFiles`) become connection-string parameters, and it adds the parameters `webui-custom-domain`, `test-site`, `contact-email` and `clerk-backfill-on-startup`, forwarded headers, `dokploy-network`, restart policies and `restart: "no"` for the migrator. See [docs/deployment.md](../../docs/deployment.md).
 
 ## Rules
 

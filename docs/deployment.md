@@ -52,6 +52,7 @@ Secrets (environment secrets on `development` and `production`):
 | `DOKPLOY_API_KEY` | Dokploy → Profile → API keys |
 | `ASPIRE_SILVERBRIDGEDB_CONNECTION_STRING` | `Host=<internal host>;Port=5432;Database=<database>;Username=<user>;Password=<password>`, from the Dokploy database service's internal credentials (not its `postgresql://` URL) |
 | `ASPIRE_NEWSMEDIA_CONNECTION_STRING` | Storage account connection string with the container appended: `DefaultEndpointsProtocol=https;AccountName=…;AccountKey=…;EndpointSuffix=core.windows.net;ContainerName=news-media` |
+| `ASPIRE_COACHINGFILES_CONNECTION_STRING` | Optional. The same kind of value, ending `;ContainerName=coaching-files`. Without it, coaches can add drills, guides and links but not files. See [below](#private-storage-for-coaching-files). |
 | `ASPIRE_REDIS_PASSWORD` | Letters, digits, `-` and `_` only (`openssl rand -hex 32`) |
 | `ASPIRE_CLERK_AUTHORITY`, `ASPIRE_CLERK_API_KEY`, `ASPIRE_CLERK_CLIENT_ID`, `ASPIRE_CLERK_CLIENT_SECRET`, `ASPIRE_CLERK_WEBHOOK_SIGNING_SECRET` | Clerk. Dev uses the Clerk **development** instance. |
 | `ASPIRE_STRIPE_SECRET_KEY`, `ASPIRE_STRIPE_WEBHOOK_SIGNING_SECRET` | Stripe. Dev uses **test mode**. Any non-empty placeholder lets the site start; payments then fail. |
@@ -117,6 +118,14 @@ az storage account create -n silverbridgedevmedia -g silverbridge-dev -l uksouth
 az storage container create --account-name silverbridgedevmedia -n news-media --public-access blob --auth-mode key
 az storage account show-connection-string -n silverbridgedevmedia -g silverbridge-dev -o tsv
 ```
+
+## Private storage for coaching files
+
+Optional: without it the site works, but coaches can't upload files. It can use the storage account that holds the news images.
+
+1. Copy the account's connection string (step 4 above).
+2. Add `;ContainerName=coaching-files` to the end and save it as the `ASPIRE_COACHINGFILES_CONNECTION_STRING` secret.
+3. Deploy. The API creates the container, private, when it starts. If you create it yourself, set its anonymous access level to **Private (no anonymous access)**.
 
 ## Generate the compose file locally
 

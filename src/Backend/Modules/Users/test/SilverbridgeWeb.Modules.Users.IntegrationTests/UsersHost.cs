@@ -57,7 +57,8 @@ public sealed class UsersHost : IAsyncLifetime
         builder.Services.AddAuthorizationBuilder()
             .AddPolicy("users:read", policy => policy.RequireClaim("permission", "users:read"))
             .AddPolicy("users:update", policy => policy.RequireClaim("permission", "users:update"))
-            .AddPolicy("users:roles:update", policy => policy.RequireClaim("permission", "users:roles:update"));
+            .AddPolicy("users:roles:update", policy => policy.RequireClaim("permission", "users:roles:update"))
+            .AddPolicy("users:coaches:manage", policy => policy.RequireClaim("permission", "users:coaches:manage"));
 
         _app = builder.Build();
         _app.UseAuthentication();

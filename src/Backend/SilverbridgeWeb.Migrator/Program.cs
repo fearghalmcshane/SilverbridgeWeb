@@ -5,6 +5,7 @@ using SilverbridgeWeb.Common.Infrastructure.Outbox;
 using SilverbridgeWeb.Migrator;
 using SilverbridgeWeb.Modules.Attendance.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Bookings.Infrastructure.Database;
+using SilverbridgeWeb.Modules.Coaching.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Events.Infrastructure.Database;
 using SilverbridgeWeb.Modules.News.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Matches.Infrastructure.Database;
@@ -79,6 +80,12 @@ builder.Services.AddDbContext<SocialDbContext>(options =>
     options
         .UseNpgsql(connectionString, npgsql =>
             npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, "social"))
+        .UseSnakeCaseNamingConvention());
+
+builder.Services.AddDbContext<CoachingDbContext>(options =>
+    options
+        .UseNpgsql(connectionString, npgsql =>
+            npgsql.MigrationsHistoryTable(HistoryRepository.DefaultTableName, "coaching"))
         .UseSnakeCaseNamingConvention());
 
 await builder.Build().RunAsync();

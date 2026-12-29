@@ -28,6 +28,8 @@ internal sealed class RoleConfiguration : IEntityTypeConfiguration<Role>
             Role.Member,
             Role.BookingAdministrator,
             Role.CommunicationsOfficer,
+            Role.Coach,
+            Role.CoachingOfficer,
             Role.Treasurer,
             Role.Administrator);
     }

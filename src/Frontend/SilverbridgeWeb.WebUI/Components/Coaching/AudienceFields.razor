@@ -1,0 +1,50 @@
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<fieldset class="audience-fields">
+    <legend>Who is it for?</legend>
+    <MudSelect T="GaelicCode" @bind-Value="Value.Code" Label="Code" Variant="Variant.Outlined" ToStringFunc="@CoachingDisplay.LabelFor">
+        @foreach (GaelicCode code in Enum.GetValues<GaelicCode>())
+        {
+            <MudSelectItem T="GaelicCode" Value="code">@CoachingDisplay.LabelFor(code)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="PlayerGroup" @bind-Value="Value.Group" Label="Players" Variant="Variant.Outlined" ToStringFunc="@CoachingDisplay.LabelFor">
+        @foreach (PlayerGroup group in Enum.GetValues<PlayerGroup>())
+        {
+            <MudSelectItem T="PlayerGroup" Value="group">@CoachingDisplay.LabelFor(group)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="int" Value="Value.MinAge" ValueChanged="SetMinAge" Label="Youngest age" Variant="Variant.Outlined" ToStringFunc="@CoachingDisplay.AgeLabel">
+        @foreach (int age in Ages)
+        {
+            <MudSelectItem T="int" Value="age">@CoachingDisplay.AgeLabel(age)</MudSelectItem>
+        }
+    </MudSelect>
+    <MudSelect T="int" Value="Value.MaxAge" ValueChanged="SetMaxAge" Label="Oldest age" Variant="Variant.Outlined" ToStringFunc="@CoachingDisplay.AgeLabel">
+        @foreach (int age in Ages)
+        {
+            <MudSelectItem T="int" Value="age">@CoachingDisplay.AgeLabel(age)</MudSelectItem>
+        }
+    </MudSelect>
+</fieldset>
+
+@code {
+    private static readonly int[] Ages =
+        [.. Enumerable.Range(Audience.YoungestAge, Audience.AdultAge - Audience.YoungestAge + 1)];
+
+    [Parameter, EditorRequired]
+    public Audience Value { get; set; } = new();
+
+    private void SetMinAge(int age)
+    {
+        Value.MinAge = age;
+        Value.MaxAge = Math.Max(age, Value.MaxAge);
+    }
+
+    private void SetMaxAge(int age)
+    {
+        Value.MaxAge = age;
+        Value.MinAge = Math.Min(age, Value.MinAge);
+    }
+}

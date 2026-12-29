@@ -19,7 +19,7 @@ public class ModuleTests : BaseTest
     [Fact]
     public void UsersModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [EventsNamespace, TicketingNamespace, AttendanceNamespace, NewsNamespace, MatchesNamespace, PaymentsNamespace, SocialNamespace];
+        string[] otherModules = [EventsNamespace, TicketingNamespace, AttendanceNamespace, NewsNamespace, MatchesNamespace, PaymentsNamespace, SocialNamespace, CoachingNamespace];
         string[] integrationEventsModules =
         [
             EventsIntegrationEventsNamespace,
@@ -50,7 +50,7 @@ public class ModuleTests : BaseTest
     [Fact]
     public void EventsModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [UsersNamespace, TicketingNamespace, AttendanceNamespace, NewsNamespace, MatchesNamespace, PaymentsNamespace, SocialNamespace];
+        string[] otherModules = [UsersNamespace, TicketingNamespace, AttendanceNamespace, NewsNamespace, MatchesNamespace, PaymentsNamespace, SocialNamespace, CoachingNamespace];
         string[] integrationEventsModules =
         [
             UsersIntegrationEventsNamespace,
@@ -81,7 +81,7 @@ public class ModuleTests : BaseTest
     [Fact]
     public void TicketingModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [EventsNamespace, UsersNamespace, AttendanceNamespace, NewsNamespace, MatchesNamespace, PaymentsNamespace, SocialNamespace];
+        string[] otherModules = [EventsNamespace, UsersNamespace, AttendanceNamespace, NewsNamespace, MatchesNamespace, PaymentsNamespace, SocialNamespace, CoachingNamespace];
         string[] integrationEventsModules =
         [
             EventsIntegrationEventsNamespace,
@@ -112,7 +112,7 @@ public class ModuleTests : BaseTest
     [Fact]
     public void AttendanceModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [UsersNamespace, TicketingNamespace, EventsNamespace, NewsNamespace, MatchesNamespace, PaymentsNamespace, SocialNamespace];
+        string[] otherModules = [UsersNamespace, TicketingNamespace, EventsNamespace, NewsNamespace, MatchesNamespace, PaymentsNamespace, SocialNamespace, CoachingNamespace];
         string[] integrationEventsModules =
         [
             UsersIntegrationEventsNamespace,
@@ -143,7 +143,7 @@ public class ModuleTests : BaseTest
     [Fact]
     public void NewsModule_ShouldNotHaveDependencyOn_AnyOtherModule()
     {
-        string[] otherModules = [UsersNamespace, EventsNamespace, TicketingNamespace, AttendanceNamespace, MatchesNamespace, PaymentsNamespace, SocialNamespace];
+        string[] otherModules = [UsersNamespace, EventsNamespace, TicketingNamespace, AttendanceNamespace, MatchesNamespace, PaymentsNamespace, SocialNamespace, CoachingNamespace];
         string[] integrationEventsModules =
         [
             UsersIntegrationEventsNamespace,
@@ -177,7 +177,7 @@ public class ModuleTests : BaseTest
         string[] otherModules =
         [
             UsersNamespace, EventsNamespace, TicketingNamespace, AttendanceNamespace, NewsNamespace,
-            "SilverbridgeWeb.Modules.Bookings", "SilverbridgeWeb.Modules.Foireann", PaymentsNamespace, SocialNamespace
+            "SilverbridgeWeb.Modules.Bookings", "SilverbridgeWeb.Modules.Foireann", PaymentsNamespace, SocialNamespace, CoachingNamespace
         ];
         string[] integrationEventsModules =
         [
@@ -208,7 +208,7 @@ public class ModuleTests : BaseTest
         string[] otherModules =
         [
             UsersNamespace, EventsNamespace, TicketingNamespace, AttendanceNamespace, NewsNamespace, MatchesNamespace,
-            "SilverbridgeWeb.Modules.Bookings", "SilverbridgeWeb.Modules.Foireann", SocialNamespace
+            "SilverbridgeWeb.Modules.Bookings", "SilverbridgeWeb.Modules.Foireann", SocialNamespace, CoachingNamespace
         ];
         string[] integrationEventsModules = [UsersIntegrationEventsNamespace];
         List<Assembly> paymentsAssemblies =
@@ -235,7 +235,7 @@ public class ModuleTests : BaseTest
         string[] otherModules =
         [
             UsersNamespace, EventsNamespace, TicketingNamespace, AttendanceNamespace, NewsNamespace, MatchesNamespace,
-            PaymentsNamespace, "SilverbridgeWeb.Modules.Bookings", "SilverbridgeWeb.Modules.Foireann"
+            PaymentsNamespace, "SilverbridgeWeb.Modules.Bookings", "SilverbridgeWeb.Modules.Foireann", CoachingNamespace
         ];
         List<Assembly> socialAssemblies =
         [
@@ -246,6 +246,30 @@ public class ModuleTests : BaseTest
         ];
 
         Types.InAssemblies(socialAssemblies)
+            .Should()
+            .NotHaveDependencyOnAny(otherModules)
+            .GetResult()
+            .ShouldBeSuccessful();
+    }
+
+    [Fact]
+    public void CoachingModule_ShouldNotHaveDependencyOn_AnyOtherModule()
+    {
+        // No exception for IntegrationEvents: Coaching doesn't consume any.
+        string[] otherModules =
+        [
+            UsersNamespace, EventsNamespace, TicketingNamespace, AttendanceNamespace, NewsNamespace, MatchesNamespace,
+            PaymentsNamespace, SocialNamespace, "SilverbridgeWeb.Modules.Bookings", "SilverbridgeWeb.Modules.Foireann"
+        ];
+        List<Assembly> coachingAssemblies =
+        [
+            Modules.Coaching.Domain.AssemblyReference.Assembly,
+            Modules.Coaching.Application.AssemblyReference.Assembly,
+            Modules.Coaching.Presentation.AssemblyReference.Assembly,
+            typeof(Modules.Coaching.Infrastructure.CoachingModule).Assembly
+        ];
+
+        Types.InAssemblies(coachingAssemblies)
             .Should()
             .NotHaveDependencyOnAny(otherModules)
             .GetResult()

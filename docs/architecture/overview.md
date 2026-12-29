@@ -9,10 +9,10 @@ Source: [src/Aspire/SilverbridgeWeb.AppHost/Program.cs](../../src/Aspire/Silverb
 | Resource | Kind | Notes |
 |---|---|---|
 | `postgres` → database `silverbridgeDb` | PostgreSQL container | Local only, with a data volume and pgAdmin on host port **5050**. Deployed sites use a Dokploy database service through a connection string. |
-| `storage` → blob container `newsMedia` (`news-media`) | Azurite emulator | Local only (blob port **10000**). Deployed sites use an Azure Storage account through a connection string. See [blob-storage.md](../integrations/blob-storage.md). |
+| `storage` → blob containers `newsMedia` (`news-media`) and `coachingFiles` (`coaching-files`, private) | Azurite emulator | Local only (blob port **10000**). Deployed sites use an Azure Storage account through a connection string. See [blob-storage.md](../integrations/blob-storage.md). |
 | `redis` | Redis container | Data volume. Backs the distributed cache. |
 | `silverbridgeweb-migrator` | .NET project ([src/Backend/SilverbridgeWeb.Migrator](../../src/Backend/SilverbridgeWeb.Migrator)) | Applies every module's EF Core migrations, runs the Clerk user backfill (enabled only outside publish mode), then exits. See [persistence.md](persistence.md#the-migrator). |
-| `silverbridgeweb-api` | .NET project ([src/Backend/API/SilverbridgeWeb.Api](../../src/Backend/API/SilverbridgeWeb.Api)) | **Private**. Uses `WaitFor(redis)` and `WaitForCompletion(migrator)`, so it never migrates on startup. References `silverbridgeDb`, `newsMedia` and `redis`. Secrets arrive as environment variables. Health check: `/health`. |
+| `silverbridgeweb-api` | .NET project ([src/Backend/API/SilverbridgeWeb.Api](../../src/Backend/API/SilverbridgeWeb.Api)) | **Private**. Uses `WaitFor(redis)` and `WaitForCompletion(migrator)`, so it never migrates on startup. References `silverbridgeDb`, `newsMedia`, `coachingFiles` and `redis`. Secrets arrive as environment variables. Health check: `/health`. |
 | `silverbridgeweb-webui` | .NET project ([src/Frontend/SilverbridgeWeb.WebUI](../../src/Frontend/SilverbridgeWeb.WebUI)) | The **only** resource with external endpoints (`WithExternalHttpEndpoints`). Uses `WaitFor(api)`. Published with the custom domain `silverbridgeharps.club`. |
 
 Startup order: `postgres` → `migrator` (runs to completion) → `api` (which also waits for `redis`) → `webui`.
@@ -63,6 +63,7 @@ graph TB
             Matches["Matches"]
             Payments["Payments"]
             Social["Social"]
+            Coaching["Coaching"]
             FoireannMod["Foireann"]
         end
 
@@ -70,7 +71,7 @@ graph TB
         Redis[("Redis")]
     end
 
-    Blob[("Azure Blob Storage\nnews-media")]
+    Blob[("Azure Blob Storage\nnews-media, coaching-files")]
 
     User -->|"HTTPS"| WebUI
     User -->|"OIDC sign-in"| Clerk

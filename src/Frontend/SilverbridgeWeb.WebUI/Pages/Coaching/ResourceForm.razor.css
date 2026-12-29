@@ -1,0 +1,69 @@
+.resource-form-page {
+    padding-block: 2rem 4rem;
+}
+
+.resource-form {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1.5rem;
+}
+
+.resource-form > div > p {
+    color: var(--mud-palette-text-secondary);
+    margin: .25rem 0 0;
+}
+
+.resource-form__kinds {
+    border: 0;
+    display: grid;
+    gap: .5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.resource-form__kinds legend,
+.resource-form__label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: .5rem;
+}
+
+.resource-form__kinds label {
+    align-items: center;
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: .75rem;
+    cursor: pointer;
+    display: flex;
+    gap: .75rem;
+    padding: .75rem 1rem;
+}
+
+.resource-form__kinds label:has(input:checked) {
+    border-color: var(--mud-palette-primary);
+}
+
+.resource-form__kinds input {
+    accent-color: var(--mud-palette-primary);
+    flex: none;
+    height: 1.25rem;
+    margin: 0;
+    width: 1.25rem;
+}
+
+.resource-form ::deep input[type="file"] {
+    max-width: 100%;
+}
+
+.resource-form__preview {
+    border-inline-start: 3px solid var(--mud-palette-primary);
+    padding-inline-start: 1rem;
+}
+
+.resource-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}

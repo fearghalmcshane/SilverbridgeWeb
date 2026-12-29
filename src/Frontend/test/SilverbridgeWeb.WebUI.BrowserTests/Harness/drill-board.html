@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Drill board test page</title>
+    <style>
+        body { margin: 1rem; font-family: sans-serif; }
+        #board { max-width: 48rem; }
+        .drill-board__pitch { display: block; width: 100%; height: auto; }
+        .drill-board__pitch--editable { touch-action: none; }
+        .drill-board__icon { height: 1.5rem; width: 1.5rem; }
+        .drill-board__group, .drill-board__playback { display: flex; flex-wrap: wrap; }
+        textarea { box-sizing: border-box; width: 100%; }
+    </style>
+</head>
+<body>
+    <h1>Drill board</h1>
+    <div id="board"></div>
+    <script type="module">
+        import { mount } from "/drillBoard.js";
+
+        window.changes = 0;
+        window.start = (mode, diagram) => {
+            window.board = mount(document.querySelector("#board"), diagram, { mode, label: "Test drill" }, {
+                invokeMethodAsync: () => { window.changes++; return Promise.resolve(); }
+            });
+        };
+    </script>
+</body>
+</html>

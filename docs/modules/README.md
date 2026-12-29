@@ -6,6 +6,7 @@ There is one page per backend module in `src/Backend/Modules/<Name>/`. Each page
 |---|---|---|---|---|
 | [Attendance](attendance.md) | Ticket check-in against local copies of attendees, events and tickets | `attendance` | None | `UserRegistered`, `UserProfileUpdated` (Users); `EventPublished` (Events); `TicketIssued` (Ticketing) |
 | [Bookings](bookings.md) | Facility bookings, one-off or recurring, with approval and overlap protection | `bookings` | None | None |
+| [Coaching](coaching.md) | Library of drills (with a drawing board) and resources for coaches, approved by the Coaching Officer | `coaching` | None | None |
 | [Events](events.md) | Event categories, events and ticket types; draft → publish | `events` | `EventPublished`, `TicketTypePriceChanged` (`EventRescheduled` is defined but never published) | None |
 | [Foireann](foireann.md) | Cached read-only proxy over the Foireann (GAA) Open Data API | None (Redis cache only) | None | None |
 | [Matches](matches.md) | Captures Team Tally `match.completed` webhooks idempotently | `matches` | `MatchCompleted` | None |

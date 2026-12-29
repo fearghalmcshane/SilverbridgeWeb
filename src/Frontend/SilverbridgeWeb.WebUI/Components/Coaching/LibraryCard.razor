@@ -1,0 +1,50 @@
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<li class="library-card">
+    @Picture
+    <div class="library-card__text">
+        <p class="library-card__kind">@Kind</p>
+        <h2><a href="@Href">@Title</a></h2>
+        <p class="library-card__summary">@Summary</p>
+        <ul class="library-card__facts">
+            @foreach (string fact in Facts)
+            {
+                <li>@fact</li>
+            }
+        </ul>
+        <p class="library-card__author">
+            @AuthorName
+            @if (Status != PublicationStatus.Published)
+            {
+                <span class="library-card__status">@CoachingDisplay.LabelFor(Status)</span>
+            }
+        </p>
+    </div>
+</li>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Kind { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Summary { get; set; } = string.Empty;
+
+    [Parameter]
+    public IReadOnlyList<string> Facts { get; set; } = [];
+
+    [Parameter]
+    public string AuthorName { get; set; } = string.Empty;
+
+    [Parameter]
+    public PublicationStatus Status { get; set; }
+
+    [Parameter]
+    public RenderFragment? Picture { get; set; }
+}

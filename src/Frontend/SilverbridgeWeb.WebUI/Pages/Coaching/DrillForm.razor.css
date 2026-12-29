@@ -1,0 +1,46 @@
+.drill-form-page {
+    padding-block: 2rem 4rem;
+}
+
+.drill-form {
+    display: grid;
+    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1.5rem;
+    max-width: 64rem;
+}
+
+.drill-form h2 {
+    font-size: 1.375rem;
+    margin: 1rem 0 0;
+}
+
+.drill-form section h2 {
+    margin-bottom: .75rem;
+}
+
+.drill-form__row {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.drill-form fieldset {
+    border: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+}
+
+.drill-form legend {
+    font-weight: 600;
+}
+
+.drill-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}

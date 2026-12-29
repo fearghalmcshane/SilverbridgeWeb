@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Common\SilverbridgeWeb.Common.Application\SilverbridgeWeb.Common.Application.csproj" />
+    <ProjectReference Include="..\SilverbridgeWeb.Modules.Coaching.Domain\SilverbridgeWeb.Modules.Coaching.Domain.csproj" />
+    <ProjectReference Include="..\SilverbridgeWeb.Modules.Coaching.IntegrationEvents\SilverbridgeWeb.Modules.Coaching.IntegrationEvents.csproj" />
+  </ItemGroup>
+</Project>

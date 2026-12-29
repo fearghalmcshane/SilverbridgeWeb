@@ -1,0 +1,108 @@
+@typeparam TItem
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+
+<div class="library-progress">
+    @if (IsLoading)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="Loading" />
+    }
+</div>
+
+@if (Failed)
+{
+    <StatePanel Title="Couldn't load the list"
+                Description="Try again in a moment."
+                Icon="@Icons.Material.Outlined.ErrorOutline"
+                IconColor="Color.Error"
+                Role="alert">
+        <Actions>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="OnChanged">Try again</MudButton>
+        </Actions>
+    </StatePanel>
+}
+else if (Page is { TotalCount: 0 })
+{
+    <StatePanel Title="@EmptyTitle" Description="@EmptyDescription" Icon="@Icons.Material.Outlined.SearchOff">
+        <Actions>
+            @if (Query.HasFilters)
+            {
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ClearFiltersAsync">Clear filters</MudButton>
+            }
+        </Actions>
+    </StatePanel>
+}
+else if (Page is not null)
+{
+    <p class="library-count" role="status">@(Page.TotalCount == 1 ? $"1 {Noun}" : $"{Page.TotalCount} {Noun}s")</p>
+
+    <ul class="library-list">
+        @foreach (TItem item in Page.Items)
+        {
+            @ItemTemplate(item)
+        }
+    </ul>
+
+    @if (PageCount > 1)
+    {
+        <div class="library-pages">
+            <MudPagination Count="PageCount" Selected="Query.Page" SelectedChanged="ChangePageAsync" Color="Color.Primary" aria-label="Pages" />
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public LibraryQuery Query { get; set; } = new();
+
+    [Parameter, EditorRequired]
+    public LibraryPage<TItem>? Page { get; set; }
+
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    [Parameter]
+    public bool Failed { get; set; }
+
+    /// <summary>For example "drill".</summary>
+    [Parameter, EditorRequired]
+    public string Noun { get; set; } = string.Empty;
+
+    /// <summary>Raised when the list has to load again.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment<TItem> ItemTemplate { get; set; } = null!;
+
+    private int PageCount => Page is null ? 0 : (int)Math.Ceiling(Page.TotalCount / (double)Page.PageSize);
+
+    private string EmptyTitle => Query switch
+    {
+        { HasFilters: true } => $"No {Noun}s match",
+        { View: LibraryView.Mine } => $"You haven't added a {Noun} yet",
+        { View: LibraryView.Review } => "Nothing to approve",
+        { View: LibraryView.Archived } => "Nothing is archived",
+        _ => "The library is empty so far"
+    };
+
+    private string EmptyDescription => Query switch
+    {
+        { HasFilters: true } => "Try fewer filters.",
+        { View: LibraryView.Mine } => $"Your drafts, and every {Noun} you have shared, appear here.",
+        { View: LibraryView.Review } => $"When a coach sends in a {Noun}, it waits here for you.",
+        { View: LibraryView.Archived } => $"A {Noun} you take out of the library is kept here.",
+        _ => $"Add a {Noun} and send it for approval to share it with the other coaches."
+    };
+
+    private Task ClearFiltersAsync()
+    {
+        Query.ClearFilters();
+        return OnChanged.InvokeAsync();
+    }
+
+    private Task ChangePageAsync(int page)
+    {
+        Query.Page = page;
+        return OnChanged.InvokeAsync();
+    }
+}

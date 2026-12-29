@@ -1,0 +1,198 @@
+@page "/coaching/drills/new"
+@page "/coaching/drills/{Id:guid}/edit"
+@attribute [Authorize]
+@inherits CoachingPage
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+@using System.Text.Json
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Authorization
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<PageTitle>@Heading - Silverbridge Harps GAC</PageTitle>
+
+<NavigationLock ConfirmExternalNavigation="HasChanges" OnBeforeInternalNavigation="ConfirmLeavingAsync" />
+
+<div class="page-container drill-form-page">
+    <PageHeader Eyebrow="Drills" Title="@Heading" Description="Only you can see it until you send it for approval." />
+
+    <CoachingState State="State" OnRetry="ReloadAsync">
+        <div class="drill-form">
+            <PrivacyReminder />
+
+            <MudTextField T="string" @bind-Value="_content.Title" Label="Name" Variant="Variant.Outlined" MaxLength="120" Immediate="true" />
+            <MudTextField T="string" @bind-Value="_content.Summary" Label="In a sentence" Variant="Variant.Outlined" MaxLength="300" Immediate="true"
+                          HelperText="What it is and what it's for. Coaches see this in the list." />
+
+            <section aria-labelledby="drill-drawing">
+                <h2 id="drill-drawing">Draw it</h2>
+                <DrillBoard @key="Id" @ref="_board" Mode="edit" Diagram="_content.Diagram" Label="@(string.IsNullOrWhiteSpace(_content.Title) ? "Drill diagram" : _content.Title)"
+                            OnChanged="@(() => _drawingChanged = true)" />
+            </section>
+
+            <h2>Describe it</h2>
+            <MudTextField T="string" @bind-Value="_content.Setup" Label="How it works" Variant="Variant.Outlined" Lines="5" MaxLength="2000" Immediate="true" />
+            <MudTextField T="string" @bind-Value="_content.CoachingPoints" Label="Coaching points" Variant="Variant.Outlined" Lines="4" MaxLength="2000" Immediate="true"
+                          HelperText="What to watch for and what to say." />
+            <div class="drill-form__row">
+                <MudTextField T="string" @bind-Value="_content.Easier" Label="Make it easier (optional)" Variant="Variant.Outlined" Lines="3" MaxLength="2000" Immediate="true" />
+                <MudTextField T="string" @bind-Value="_content.Harder" Label="Make it harder (optional)" Variant="Variant.Outlined" Lines="3" MaxLength="2000" Immediate="true" />
+            </div>
+            <MudTextField T="string" @bind-Value="_content.Equipment" Label="Equipment (optional)" Variant="Variant.Outlined" MaxLength="500" Immediate="true"
+                          HelperText="For example: 4 footballs, 12 cones, bibs in 2 colours." />
+
+            <h2>Help coaches find it</h2>
+            <div class="drill-form__row">
+                <MudSelect T="DrillSection" @bind-Value="_content.Section" Label="Part of session" Variant="Variant.Outlined" ToStringFunc="@CoachingDisplay.LabelFor">
+                    @foreach (DrillSection section in Enum.GetValues<DrillSection>())
+                    {
+                        <MudSelectItem T="DrillSection" Value="section">@CoachingDisplay.LabelFor(section)</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudSelect T="DrillSetting" @bind-Value="_content.Setting" Label="Where" Variant="Variant.Outlined">
+                    @foreach (DrillSetting setting in Enum.GetValues<DrillSetting>())
+                    {
+                        <MudSelectItem T="DrillSetting" Value="setting">@setting.ToString()</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudNumericField T="int" @bind-Value="_content.DurationMinutes" Label="Minutes" Variant="Variant.Outlined" Min="1" Max="180" />
+                <MudNumericField T="int" @bind-Value="_content.MinPlayers" Label="Fewest players" Variant="Variant.Outlined" Min="1" Max="60" />
+                <MudNumericField T="int?" @bind-Value="_content.MaxPlayers" Label="Most players (optional)" Variant="Variant.Outlined" Min="1" Max="60" />
+            </div>
+            <fieldset>
+                <legend>What does it work on?</legend>
+                @foreach (DrillFocus focus in CoachingDisplay.Focuses)
+                {
+                    <MudCheckBox T="bool" Value="@_content.Focus.HasFlag(focus)" ValueChanged="@(_ => _content.Focus ^= focus)"
+                                 Label="@CoachingDisplay.LabelFor(focus)" Color="Color.Primary" />
+                }
+            </fieldset>
+            <AudienceFields Value="_content.Audience" />
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>
+            }
+
+            <div class="drill-form__actions">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isSaving" OnClick="SaveAsync">
+                    @SaveLabel
+                </MudButton>
+                <MudButton Href="@(Id is null ? "/coaching/drills" : $"/coaching/drills/{Id}")" Variant="Variant.Text">Cancel</MudButton>
+            </div>
+        </div>
+    </CoachingState>
+</div>
+
+@code {
+    private DrillContent _content = new();
+    private DrillContent _saved = new();
+    private DrillBoard? _board;
+    private int _version;
+    private bool _drawingChanged;
+    private bool _isSaving;
+    private bool _isLeaving;
+    private string? _error;
+
+    [Parameter]
+    public Guid? Id { get; set; }
+
+    protected override Guid? RouteId => Id;
+
+    protected override string RequiredPermission => AppPermissions.WriteCoachingLibrary;
+
+    private string Heading => Id is null ? "New drill" : "Edit drill";
+
+    private string SaveLabel => (_isSaving, Id) switch
+    {
+        (true, _) => "Saving...",
+        (_, null) => "Save draft",
+        _ => "Save changes"
+    };
+
+    private bool HasChanges => !_isLeaving && (_drawingChanged || Snapshot() != _saved);
+
+    protected override async Task<bool> LoadAsync()
+    {
+        _content = new();
+        _version = 0;
+        _drawingChanged = false;
+        _isLeaving = false;
+        _error = null;
+
+        if (Id is { } id)
+        {
+            DrillDetails? drill = await CoachingApiClient.GetDrillAsync(id);
+            if (drill is not { Publication.CanEdit: true })
+            {
+                return false;
+            }
+
+            _content = drill.Content;
+            _version = drill.Publication.Version;
+        }
+
+        _saved = Snapshot();
+        return true;
+    }
+
+    /// <summary>The drawing says for itself when it changes.</summary>
+    private DrillContent Snapshot() => _content with { Audience = _content.Audience with { }, Diagram = null };
+
+    private async Task SaveAsync()
+    {
+        _error = Validate();
+        if (_error is not null)
+        {
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            JsonElement? diagram = _board is null ? _content.Diagram : await _board.GetDiagramAsync();
+            DrillContent content = _content with { Diagram = diagram };
+            Guid id;
+
+            if (Id is null)
+            {
+                id = await CoachingApiClient.CreateDrillAsync(content);
+            }
+            else
+            {
+                id = Id.Value;
+                await CoachingApiClient.EditDrillAsync(id, content, _version);
+            }
+
+            _isLeaving = true;
+            Navigation.NavigateTo($"/coaching/drills/{id}");
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            _error = DescribeError(exception);
+        }
+        catch (Exception exception) when (exception is IOException or JsonException)
+        {
+            _error = "We couldn't read your drawing, so nothing was saved. Please try again.";
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private string? Validate() => _content switch
+    {
+        _ when string.IsNullOrWhiteSpace(_content.Title) => "Give the drill a name.",
+        _ when string.IsNullOrWhiteSpace(_content.Summary) => "Say what the drill is in a sentence.",
+        _ when _content.Focus == DrillFocus.None => "Choose at least one thing the drill works on.",
+        _ when _content.MaxPlayers < _content.MinPlayers => "The most players can't be below the fewest.",
+        _ => null
+    };
+
+    private Task ConfirmLeavingAsync(LocationChangingContext context) =>
+        HasChanges ? ConfirmLeavingAsync(JSRuntime, context) : Task.CompletedTask;
+}

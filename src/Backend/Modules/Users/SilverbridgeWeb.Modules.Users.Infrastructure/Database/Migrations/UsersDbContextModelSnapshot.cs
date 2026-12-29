@@ -16,7 +16,7 @@ partial class UsersDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261216235455_AddSocialPermissions";
+    public override string LastMigrationId => "20261229201249_AddCoachingRolesAndPermissions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -209,6 +209,36 @@ partial class UsersDbContextModelSnapshot : ModelSnapshot
                     },
                     new
                     {
+                        PermissionCode = "coaching:read",
+                        RoleName = "Coach"
+                    },
+                    new
+                    {
+                        PermissionCode = "coaching:write",
+                        RoleName = "Coach"
+                    },
+                    new
+                    {
+                        PermissionCode = "coaching:read",
+                        RoleName = "Coaching Officer"
+                    },
+                    new
+                    {
+                        PermissionCode = "coaching:write",
+                        RoleName = "Coaching Officer"
+                    },
+                    new
+                    {
+                        PermissionCode = "coaching:manage",
+                        RoleName = "Coaching Officer"
+                    },
+                    new
+                    {
+                        PermissionCode = "users:coaches:manage",
+                        RoleName = "Coaching Officer"
+                    },
+                    new
+                    {
                         PermissionCode = "users:read",
                         RoleName = "Administrator"
                     },
@@ -395,6 +425,26 @@ partial class UsersDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         PermissionCode = "social:approve",
+                        RoleName = "Administrator"
+                    },
+                    new
+                    {
+                        PermissionCode = "users:coaches:manage",
+                        RoleName = "Administrator"
+                    },
+                    new
+                    {
+                        PermissionCode = "coaching:read",
+                        RoleName = "Administrator"
+                    },
+                    new
+                    {
+                        PermissionCode = "coaching:write",
+                        RoleName = "Administrator"
+                    },
+                    new
+                    {
+                        PermissionCode = "coaching:manage",
                         RoleName = "Administrator"
                     });
             });
@@ -688,6 +738,22 @@ partial class UsersDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Code = "social:approve"
+                    },
+                    new
+                    {
+                        Code = "users:coaches:manage"
+                    },
+                    new
+                    {
+                        Code = "coaching:read"
+                    },
+                    new
+                    {
+                        Code = "coaching:write"
+                    },
+                    new
+                    {
+                        Code = "coaching:manage"
                     });
             });
 
@@ -715,6 +781,14 @@ partial class UsersDbContextModelSnapshot : ModelSnapshot
                     new
                     {
                         Name = "Communications Officer"
+                    },
+                    new
+                    {
+                        Name = "Coach"
+                    },
+                    new
+                    {
+                        Name = "Coaching Officer"
                     },
                     new
                     {

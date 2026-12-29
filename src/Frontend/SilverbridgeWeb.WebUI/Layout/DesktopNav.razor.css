@@ -40,3 +40,16 @@
         border-end-end-radius: 0;
     }
 }
+
+/* An administrator has two more menus, which leave too little room for the club's name at the usual spacing. */
+@media (min-width: 1280px) and (max-width: 1439px) {
+    .desktop-nav {
+        gap: 0;
+        margin-inline-start: 1rem;
+    }
+
+    .desktop-nav ::deep .desktop-nav__link,
+    .desktop-nav ::deep .desktop-nav__group .mud-button-root {
+        padding-inline: .5rem;
+    }
+}

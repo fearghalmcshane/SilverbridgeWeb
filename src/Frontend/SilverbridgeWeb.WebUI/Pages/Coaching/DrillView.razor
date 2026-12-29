@@ -1,0 +1,120 @@
+@page "/coaching/drills/{Id:guid}"
+@attribute [Authorize]
+@inherits CoachingPage
+@inject NavigationManager Navigation
+
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<PageTitle>@(_drill?.Content.Title ?? "Drill") - Silverbridge Harps GAC</PageTitle>
+
+<div class="page-container drill-page">
+    <PageHeader Eyebrow="Drills" Title="@(_drill?.Content.Title ?? "Drill")" Description="@_drill?.Content.Summary" />
+    <a class="drill-page__back" href="/coaching/drills">Back to drills</a>
+
+    <CoachingState State="State" OnRetry="ReloadAsync">
+        @if (_drill is not null)
+        {
+            <PublicationPanel Type="LibraryItemType.Drill" Id="_drill.Id" Publication="_drill.Publication"
+                              EditHref="@($"/coaching/drills/{_drill.Id}/edit")" ListHref="/coaching/drills" OnChanged="ReloadAsync">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="_isDuplicating" OnClick="DuplicateAsync">Copy and adapt</MudButton>
+            </PublicationPanel>
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>
+            }
+
+            <div class="drill-page__columns">
+                @if (_drill.Content.Diagram is not null)
+                {
+                    <section aria-label="Diagram">
+                        <DrillBoard Diagram="_drill.Content.Diagram" Label="@_drill.Content.Title" />
+                    </section>
+                }
+
+                <div class="drill-page__text">
+                    <dl>
+                        @foreach ((string name, string value) in Facts(_drill.Content))
+                        {
+                            <div>
+                                <dt>@name</dt>
+                                <dd>@value</dd>
+                            </div>
+                        }
+                    </dl>
+
+                    @foreach ((string title, string? text) in Sections(_drill.Content))
+                    {
+                        @if (!string.IsNullOrWhiteSpace(text))
+                        {
+                            <section>
+                                <h2>@title</h2>
+                                <p class="drill-page__body">@text</p>
+                            </section>
+                        }
+                    }
+                </div>
+            </div>
+        }
+    </CoachingState>
+</div>
+
+@code {
+    private DrillDetails? _drill;
+    private bool _isDuplicating;
+    private string? _error;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override Guid? RouteId => Id;
+
+    protected override async Task<bool> LoadAsync()
+    {
+        _error = null;
+        _drill = await CoachingApiClient.GetDrillAsync(Id);
+        return _drill is not null;
+    }
+
+    private static IEnumerable<(string Name, string Value)> Facts(DrillContent content) =>
+    [
+        ("Part of session", CoachingDisplay.LabelFor(content.Section)),
+        ("Time", $"{content.DurationMinutes} minutes"),
+        ("Players", CoachingDisplay.PlayersLabel(content.MinPlayers, content.MaxPlayers)),
+        ("Suits", $"{CoachingDisplay.AgesLabel(content.Audience.MinAge, content.Audience.MaxAge)}, {CoachingDisplay.LabelFor(content.Audience.Group).ToLowerInvariant()}"),
+        ("Code", CoachingDisplay.LabelFor(content.Audience.Code)),
+        ("Works on", CoachingDisplay.FocusLabel(content.Focus)),
+        ("Where", content.Setting.ToString()),
+        .. string.IsNullOrWhiteSpace(content.Equipment) ? Array.Empty<(string, string)>() : [("Equipment", content.Equipment)]
+    ];
+
+    private static IEnumerable<(string Title, string? Text)> Sections(DrillContent content) =>
+    [
+        ("How it works", content.Setup),
+        ("Coaching points", content.CoachingPoints),
+        ("Make it easier", content.Easier),
+        ("Make it harder", content.Harder)
+    ];
+
+    private async Task DuplicateAsync()
+    {
+        _isDuplicating = true;
+        _error = null;
+
+        try
+        {
+            Guid copy = await CoachingApiClient.DuplicateDrillAsync(Id);
+            Navigation.NavigateTo($"/coaching/drills/{copy}/edit");
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            _error = DescribeError(exception);
+        }
+        finally
+        {
+            _isDuplicating = false;
+        }
+    }
+}

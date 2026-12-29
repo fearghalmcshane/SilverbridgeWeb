@@ -1,0 +1,173 @@
+.drill-board {
+    display: grid;
+    gap: .75rem;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.drill-board ::deep .drill-board__pitch {
+    border-radius: .75rem;
+    display: block;
+    height: auto;
+    width: min(100%, calc(var(--pitch-height, min(75vh, 44rem)) * var(--pitch-ratio, 1.5)));
+}
+
+.drill-board--thumbnail ::deep .drill-board__pitch {
+    aspect-ratio: 4 / 3;
+    background: #2f6d3c;
+    border-radius: 0;
+    width: 100%;
+}
+
+/* Otherwise dragging a player on a phone scrolls the page. */
+.drill-board ::deep .drill-board__pitch--editable {
+    --pitch-height: min(62vh, 40rem);
+
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+}
+
+.drill-board ::deep .drill-board__tools,
+.drill-board ::deep .drill-board__steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem 1.25rem;
+}
+
+.drill-board ::deep .drill-board__group,
+.drill-board ::deep .drill-board__playback,
+.drill-board ::deep .drill-board__step-buttons {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+}
+
+.drill-board ::deep button,
+.drill-board ::deep select,
+.drill-board ::deep input,
+.drill-board ::deep textarea {
+    background: var(--mud-palette-surface);
+    border: 1px solid var(--mud-palette-lines-inputs);
+    border-radius: .625rem;
+    color: var(--mud-palette-text-primary);
+    font: inherit;
+    font-size: .9375rem;
+    min-height: 2.75rem;
+    padding: .375rem .75rem;
+}
+
+.drill-board ::deep button {
+    align-items: center;
+    cursor: pointer;
+    display: inline-flex;
+    font-weight: 600;
+    gap: .5rem;
+    justify-content: center;
+    min-width: 2.75rem;
+}
+
+.drill-board ::deep button:hover:not(:disabled) {
+    border-color: var(--mud-palette-primary);
+}
+
+.drill-board ::deep button[aria-pressed="true"] {
+    background: var(--mud-palette-primary);
+    border-color: var(--mud-palette-primary);
+    color: var(--mud-palette-primary-text);
+}
+
+.drill-board ::deep button:disabled {
+    cursor: default;
+    opacity: .5;
+}
+
+.drill-board ::deep .drill-board__icon {
+    flex: none;
+    height: 1.5rem;
+    width: 1.5rem;
+}
+
+/* Two lines tall, so the pitch doesn't move when the hint changes. */
+.drill-board ::deep .drill-board__hint {
+    color: var(--mud-palette-text-secondary);
+    margin: 0;
+    min-height: 3em;
+}
+
+.drill-board ::deep .drill-board__label:not([hidden]) {
+    align-items: center;
+    display: inline-flex;
+    gap: .5rem;
+}
+
+.drill-board ::deep .drill-board__note {
+    display: grid;
+    font-weight: 600;
+    gap: .25rem;
+}
+
+.drill-board ::deep .drill-board__note textarea {
+    font-weight: 400;
+    resize: vertical;
+    width: 100%;
+}
+
+.drill-board ::deep .drill-board__position {
+    margin-inline-start: .5rem;
+}
+
+.drill-board ::deep .drill-board__notes {
+    margin: 0;
+    padding-inline-start: 1.5rem;
+}
+
+.drill-board ::deep .drill-board__notes li {
+    overflow-wrap: anywhere;
+    padding: .25rem .5rem;
+}
+
+.drill-board ::deep .drill-board__notes li[data-current] {
+    box-shadow: inset 3px 0 0 var(--mud-palette-primary);
+    font-weight: 600;
+}
+
+.drill-board ::deep .drill-board__legend {
+    color: var(--mud-palette-text-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    font-size: .875rem;
+    gap: .375rem 1.25rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.drill-board ::deep .drill-board__legend li {
+    align-items: center;
+    display: flex;
+    gap: .5rem;
+}
+
+.drill-board-error {
+    color: var(--mud-palette-error);
+}
+
+/* Small buttons with the picture on top, so the pitch stays on the screen with the tools. */
+@media (max-width: 599px) {
+    .drill-board ::deep .drill-board__tools {
+        gap: .5rem;
+    }
+
+    .drill-board ::deep .drill-board__tools button {
+        flex-direction: column;
+        font-size: .75rem;
+        gap: .125rem;
+        min-width: 3.25rem;
+        padding: .25rem;
+    }
+
+    .drill-board ::deep .drill-board__tools .drill-board__group {
+        gap: .25rem;
+    }
+}

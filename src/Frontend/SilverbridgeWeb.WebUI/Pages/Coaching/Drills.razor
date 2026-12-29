@@ -1,0 +1,125 @@
+@page "/coaching/drills"
+@attribute [Authorize]
+@inherits CoachingPage
+@inject CoachingFilters Filters
+
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<PageTitle>Drills - Silverbridge Harps GAC</PageTitle>
+
+<div class="page-container coaching-library-page">
+    <PageHeader Eyebrow="Coaching" Title="Drills" Description="Find a drill for your next session, or draw your own and share it.">
+        <Actions>
+            <MudButton Href="/coaching/drills/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">New drill</MudButton>
+        </Actions>
+    </PageHeader>
+
+    <CoachingState State="State" OnRetry="ReloadAsync">
+        <LibraryFilters Query="Filters.Drills" CanManage="CanManage" AwaitingReview="@(_drills?.AwaitingReview ?? 0)" OnChanged="FiltersChangedAsync">
+            <MudSelect T="DrillSection?" Value="Filters.Drills.Section" ValueChanged="@(value => SetAsync(() => Filters.Drills.Section = value))"
+                       Label="Part of session" Variant="Variant.Outlined" Clearable="true"
+                       ToStringFunc="@(section => section is null ? string.Empty : CoachingDisplay.LabelFor(section.Value))">
+                @foreach (DrillSection section in Enum.GetValues<DrillSection>())
+                {
+                    <MudSelectItem T="DrillSection?" Value="section">@CoachingDisplay.LabelFor(section)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="DrillFocus?" Value="Filters.Drills.Focus" ValueChanged="@(value => SetAsync(() => Filters.Drills.Focus = value))"
+                       Label="Works on" Variant="Variant.Outlined" Clearable="true"
+                       ToStringFunc="@(focus => focus is null ? string.Empty : CoachingDisplay.LabelFor(focus.Value))">
+                @foreach (DrillFocus focus in CoachingDisplay.Focuses)
+                {
+                    <MudSelectItem T="DrillFocus?" Value="focus">@CoachingDisplay.LabelFor(focus)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudSelect T="DrillSetting?" Value="Filters.Drills.Setting" ValueChanged="@(value => SetAsync(() => Filters.Drills.Setting = value))"
+                       Label="Where" Variant="Variant.Outlined" Clearable="true">
+                @foreach (DrillSetting setting in Enum.GetValues<DrillSetting>())
+                {
+                    <MudSelectItem T="DrillSetting?" Value="setting">@setting.ToString()</MudSelectItem>
+                }
+            </MudSelect>
+        </LibraryFilters>
+
+        <LibraryResults TItem="DrillSummary" Query="Filters.Drills" Page="_drills" IsLoading="_isLoading" Failed="_failed" Noun="drill" OnChanged="FiltersChangedAsync">
+            <ItemTemplate Context="drill">
+                <LibraryCard @key="drill.Id" Href="@($"/coaching/drills/{drill.Id}")" Title="@drill.Title" Summary="@drill.Summary"
+                             Kind="@CoachingDisplay.LabelFor(drill.Section)" AuthorName="@drill.AuthorName" Status="drill.Status"
+                             Facts="@([
+                                 $"{drill.DurationMinutes} min",
+                                 CoachingDisplay.PlayersLabel(drill.MinPlayers, drill.MaxPlayers),
+                                 CoachingDisplay.AgesLabel(drill.MinAge, drill.MaxAge),
+                                 CoachingDisplay.FocusLabel(drill.Focus)
+                             ])">
+                    <Picture>
+                        @* The drawing is made once, so a changed one needs a new board. *@
+                        <DrillBoard @key="@(drill.Diagram?.GetRawText())" Mode="thumbnail" Diagram="drill.Diagram" />
+                    </Picture>
+                </LibraryCard>
+            </ItemTemplate>
+        </LibraryResults>
+    </CoachingState>
+</div>
+
+@code {
+    private LibraryPage<DrillSummary>? _drills;
+    private bool _isLoading;
+    private bool _failed;
+    private int _loadVersion;
+
+    protected override async Task<bool> LoadAsync()
+    {
+        await LoadDrillsAsync();
+        return true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && await Filters.LoadTeamAsync())
+        {
+            await LoadDrillsAsync();
+            StateHasChanged();
+        }
+    }
+
+    private Task SetAsync(Action change)
+    {
+        change();
+        Filters.Drills.Page = 1;
+        return LoadDrillsAsync();
+    }
+
+    private async Task FiltersChangedAsync()
+    {
+        await LoadDrillsAsync();
+        await Filters.SaveTeamAsync(Filters.Drills);
+    }
+
+    private async Task LoadDrillsAsync()
+    {
+        int version = ++_loadVersion;
+        _isLoading = true;
+        _failed = false;
+
+        try
+        {
+            LibraryPage<DrillSummary> drills = await CoachingApiClient.GetDrillsAsync(Filters.Drills);
+
+            // A slower, earlier search must not replace the results of a later one.
+            if (version == _loadVersion)
+            {
+                _drills = drills;
+            }
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            _failed |= version == _loadVersion;
+        }
+        finally
+        {
+            _isLoading &= version != _loadVersion;
+        }
+    }
+}

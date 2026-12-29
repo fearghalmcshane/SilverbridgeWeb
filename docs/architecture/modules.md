@@ -21,11 +21,11 @@ Variations in the current code:
 |---|---|
 | Foireann | Only Application, Infrastructure and Presentation. No Domain, database, outbox or inbox. It wraps an external API (see [foireann.md](../integrations/foireann.md)). |
 | Bookings | Its DbContext maps the outbox/inbox tables, but it has no `Outbox/` or `Inbox/` processing jobs, publishes and consumes no integration events, and has no test projects. |
-| Social | No outbox or inbox: publishes and consumes no integration events (see [social.md](../modules/social.md)). |
+| Coaching, Social | No outbox or inbox: they publish and consume no integration events (see [coaching.md](../modules/coaching.md) and [social.md](../modules/social.md)). |
 | Matches | Has an outbox (with retry/backoff) but no inbox. |
 | Attendance, Bookings | Their `IntegrationEvents` projects contain no events yet. |
 
-Some modules read data with Dapper over `IDbConnectionFactory` in query handlers (Events, News, Payments, Ticketing, Users) and write with EF Core. Follow the pattern already used in the module you are editing.
+Some modules read data with Dapper over `IDbConnectionFactory` in query handlers (Coaching, Events, News, Payments, Ticketing, Users) and write with EF Core. Follow the pattern already used in the module you are editing.
 
 ## Layer rules
 

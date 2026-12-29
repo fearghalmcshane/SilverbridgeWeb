@@ -35,10 +35,34 @@ internal static class SiteNavigation
             OneillsShop,
             new("PlayrFit shop", "https://playr-fit.com/collections/silverbridge-clg", Icons.Material.Filled.ShoppingBag, IsExternal: true)
         ]),
+        .. GetCoachingItems(roles) is { Count: > 0 } coachingItems
+            ? [new NavigationGroup("Coaching", Icons.Material.Filled.Sports, coachingItems)]
+            : Array.Empty<NavigationGroup>(),
         .. GetAdminItems(roles) is { Count: > 0 } adminItems
             ? [new NavigationGroup("Admin", Icons.Material.Filled.AdminPanelSettings, adminItems)]
             : Array.Empty<NavigationGroup>()
     ];
+
+    /// <summary>Cosmetic only: the pages and the API check access themselves.</summary>
+    private static List<NavigationItem> GetCoachingItems(IReadOnlyList<string> roles)
+    {
+        bool canManage = roles.Contains(AppRoles.Administrator, StringComparer.Ordinal) ||
+            roles.Contains(AppRoles.CoachingOfficer, StringComparer.Ordinal);
+        List<NavigationItem> items = [];
+
+        if (canManage || roles.Contains(AppRoles.Coach, StringComparer.Ordinal))
+        {
+            items.Add(new("Drills", "/coaching/drills", Icons.Material.Filled.SportsScore));
+            items.Add(new("Resources", "/coaching/resources", Icons.Material.Filled.MenuBook));
+        }
+
+        if (canManage)
+        {
+            items.Add(new("Coaches", "/coaching/coaches", Icons.Material.Filled.Groups));
+        }
+
+        return items;
+    }
 
     /// <summary>Cosmetic only: the pages and the API check access themselves.</summary>
     private static List<NavigationItem> GetAdminItems(IReadOnlyList<string> roles)

@@ -5,6 +5,7 @@ public sealed class Permission
     public static readonly Permission GetUser = new("users:read");
     public static readonly Permission ModifyUser = new("users:update");
     public static readonly Permission ModifyRoles = new("users:roles:update");
+    public static readonly Permission ManageCoaches = new("users:coaches:manage");
     public static readonly Permission GetEvents = new("events:read");
     public static readonly Permission SearchEvents = new("events:search");
     public static readonly Permission ModifyEvents = new("events:update");
@@ -40,6 +41,9 @@ public sealed class Permission
     public static readonly Permission ReadSocialPosts = new("social:read");
     public static readonly Permission WriteSocialPosts = new("social:write");
     public static readonly Permission ApproveSocialPosts = new("social:approve");
+    public static readonly Permission ReadCoachingLibrary = new("coaching:read");
+    public static readonly Permission WriteCoachingLibrary = new("coaching:write");
+    public static readonly Permission ManageCoachingLibrary = new("coaching:manage");
 
     public Permission(string code)
     {
