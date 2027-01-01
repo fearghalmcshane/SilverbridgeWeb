@@ -2,8 +2,10 @@ using Microsoft.EntityFrameworkCore;
 using SilverbridgeWeb.Modules.Coaching.Application.Abstractions.Data;
 using SilverbridgeWeb.Modules.Coaching.Domain.Drills;
 using SilverbridgeWeb.Modules.Coaching.Domain.Resources;
+using SilverbridgeWeb.Modules.Coaching.Domain.Sessions;
 using SilverbridgeWeb.Modules.Coaching.Infrastructure.Drills;
 using SilverbridgeWeb.Modules.Coaching.Infrastructure.Resources;
+using SilverbridgeWeb.Modules.Coaching.Infrastructure.Sessions;
 
 namespace SilverbridgeWeb.Modules.Coaching.Infrastructure.Database;
 
@@ -13,6 +15,8 @@ public sealed class CoachingDbContext(DbContextOptions<CoachingDbContext> option
     internal DbSet<Drill> Drills { get; set; }
 
     internal DbSet<Resource> Resources { get; set; }
+
+    internal DbSet<Session> Sessions { get; set; }
 
     public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken = default)
     {
@@ -33,5 +37,6 @@ public sealed class CoachingDbContext(DbContextOptions<CoachingDbContext> option
 
         modelBuilder.ApplyConfiguration(new DrillConfiguration());
         modelBuilder.ApplyConfiguration(new ResourceConfiguration());
+        modelBuilder.ApplyConfiguration(new SessionConfiguration());
     }
 }

@@ -16,7 +16,11 @@ internal sealed class CoachingFilters(ProtectedLocalStorage storage)
 
     public LibraryQuery Drills { get; } = new();
 
+    public LibraryQuery Sessions { get; } = new();
+
     public LibraryQuery Resources { get; } = new();
+
+    private LibraryQuery[] All => [Drills, Sessions, Resources];
 
     /// <summary>Call after the first render: the browser's storage can't be read before then.</summary>
     /// <returns>Whether a remembered team was applied.</returns>
@@ -37,7 +41,7 @@ internal sealed class CoachingFilters(ProtectedLocalStorage storage)
                 return false;
             }
 
-            foreach (LibraryQuery query in new[] { Drills, Resources })
+            foreach (LibraryQuery query in All)
             {
                 (query.Age, query.Group, query.Code) = (team.Age, team.Group, team.Code);
             }
@@ -51,17 +55,21 @@ internal sealed class CoachingFilters(ProtectedLocalStorage storage)
         }
     }
 
-    /// <summary>Uses the team chosen on one page for the other page too.</summary>
+    /// <summary>Uses the team chosen on one page for the other pages too.</summary>
     public async Task SaveTeamAsync(LibraryQuery changed)
     {
-        LibraryQuery other = changed == Drills ? Resources : Drills;
-        if ((other.Age, other.Group, other.Code) == (changed.Age, changed.Group, changed.Code))
+        LibraryQuery[] others =
+            [.. All.Where(query => (query.Age, query.Group, query.Code) != (changed.Age, changed.Group, changed.Code))];
+        if (others.Length == 0)
         {
             return;
         }
 
-        (other.Age, other.Group, other.Code) = (changed.Age, changed.Group, changed.Code);
-        other.Page = 1;
+        foreach (LibraryQuery other in others)
+        {
+            (other.Age, other.Group, other.Code) = (changed.Age, changed.Group, changed.Code);
+            other.Page = 1;
+        }
 
         try
         {

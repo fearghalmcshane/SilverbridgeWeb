@@ -1,0 +1,42 @@
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<section class="drill-sheet">
+    <p class="drill-sheet__facts">
+        @(Time ?? CoachingDisplay.MinutesLabel(Drill.DurationMinutes)), @CoachingDisplay.PlayersLabel(Drill.MinPlayers, Drill.MaxPlayers)@(string.IsNullOrWhiteSpace(Drill.Equipment) ? "" : $". {Drill.Equipment}")
+    </p>
+
+    @if (!string.IsNullOrWhiteSpace(Note))
+    {
+        <p class="drill-sheet__note"><strong>For this session:</strong> @Note</p>
+    }
+
+    @if (Drill.Diagram is not null)
+    {
+        <DrillBoard Mode="print" Diagram="Drill.Diagram" Label="@Drill.Title" />
+    }
+
+    @foreach ((string title, string? text) in new[]
+    {
+        ("How it works", Drill.Setup), ("Coaching points", Drill.CoachingPoints),
+        ("Make it easier", Drill.Easier), ("Make it harder", Drill.Harder)
+    })
+    {
+        @if (!string.IsNullOrWhiteSpace(text))
+        {
+            <p class="drill-sheet__text"><strong>@title</strong><br />@text</p>
+        }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public DrillContent Drill { get; set; } = null!;
+
+    /// <summary>When a session gives the drill a different time.</summary>
+    [Parameter]
+    public string? Time { get; set; }
+
+    [Parameter]
+    public string? Note { get; set; }
+}

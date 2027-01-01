@@ -1,0 +1,90 @@
+@page "/coaching/sessions/{Id:guid}/print"
+@attribute [Authorize]
+@inherits CoachingPage
+
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<PageTitle>@(_session?.Content.Title ?? "Session") - Silverbridge Harps GAC</PageTitle>
+
+<div class="page-container">
+    <CoachingState State="State" OnRetry="ReloadAsync" BackHref="/coaching/sessions">
+        @if (_session is not null && _plan is not null)
+        {
+            <PrintSheet @key="_session.Id" BackHref="@($"/coaching/sessions/{_session.Id}")" BackLabel="Back to the session">
+                <div class="session-print">
+                    <h1>@_session.Content.Title</h1>
+                    <p>@_session.Content.Summary</p>
+                    <p>
+                        <strong>@CoachingDisplay.MinutesLabel(_plan.TotalMinutes)</strong>. @CoachingDisplay.SuitsLabel(_session.Content.Audience)@(_plan.PlayersNeeded is { } players ? $", at least {players} players" : "")
+                    </p>
+
+                    <table>
+                        <thead>
+                            <tr><th scope="col">Minutes</th><th scope="col">Part</th><th scope="col">What</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (SessionPart part in _plan.Parts)
+                            {
+                                <tr>
+                                    <td>@part.Start to @part.End</td>
+                                    <td>@CoachingDisplay.LabelFor(part.Item.Section)</td>
+                                    <td>
+                                        <strong>@part.Number. @part.Title</strong>@(part.IsMissing ? " (no longer in the library)" : "")
+                                        @if (!string.IsNullOrWhiteSpace(part.Item.Note))
+                                        {
+                                            <br />@part.Item.Note
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    @if (_plan.Equipment.Count > 0)
+                    {
+                        <h2>Bring</h2>
+                        <ul>
+                            @foreach ((string drill, string equipment) in _plan.Equipment)
+                            {
+                                <li>@equipment (@drill)</li>
+                            }
+                        </ul>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(_session.Content.Notes))
+                    {
+                        <h2>Notes</h2>
+                        <p class="session-print__notes">@_session.Content.Notes</p>
+                    }
+                </div>
+
+                @foreach (SessionDrillSheet sheet in _plan.DrillSheets)
+                {
+                    <div class="session-print__drill">
+                        <h2>@sheet.Numbers. @sheet.Drill.Title</h2>
+                        <DrillSheet Drill="sheet.Drill" Time="@sheet.Time" Note="@sheet.Note" />
+                    </div>
+                }
+            </PrintSheet>
+        }
+    </CoachingState>
+</div>
+
+@code {
+    private SessionDetails? _session;
+    private SessionPlan? _plan;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override Guid? RouteId => Id;
+
+    protected override async Task<bool> LoadAsync()
+    {
+        _session = await CoachingApiClient.GetSessionAsync(Id);
+        _plan = _session is null ? null : new SessionPlan(_session);
+        return _session is not null;
+    }
+}

@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor;
 using MudBlazor.Services;
+using SilverbridgeWeb.WebUI.Components.Coaching;
 using SilverbridgeWeb.WebUI.Pages.Coaching;
 using SilverbridgeWeb.WebUI.Services.ApiClients;
 using SilverbridgeWeb.WebUI.Services.Coaching;
@@ -43,6 +44,8 @@ public sealed class CoachingPagesTests : IAsyncDisposable
 
         _context.Render<Drills>().Markup.Should().Contain("For coaches only");
         _context.Render<DrillForm>().Markup.Should().Contain("For coaches only");
+        _context.Render<Sessions>().Markup.Should().Contain("For coaches only");
+        _context.Render<SessionForm>().Markup.Should().Contain("For coaches only");
         _context.Render<Resources>().Markup.Should().Contain("For coaches only");
         _context.Render<Coaches>().Markup.Should().Contain("For coaches only");
         _api.Requests.Should().OnlyContain(request => request == "GET /users/permissions");
@@ -77,7 +80,7 @@ public sealed class CoachingPagesTests : IAsyncDisposable
     {
         IRenderedComponent<DrillView> cut = _context.Render<DrillView>(parameters => parameters.Add(page => page.Id, ItemId));
 
-        Buttons(cut).Should().Equal("Copy and adapt");
+        Buttons(cut).Should().Equal("Copy and adapt", "Print sheet");
         cut.Markup.Should().Contain("Age 12 to adult").And.Contain("Passing and kicking, Decision making");
     }
 
@@ -136,16 +139,17 @@ public sealed class CoachingPagesTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task ClearingTheFilters_ForgetsTheTeamOnBothPages()
+    public async Task ClearingTheFilters_ForgetsTheTeamOnEveryPage()
     {
         CoachingFilters filters = _context.Services.GetRequiredService<CoachingFilters>();
-        (filters.Drills.Age, filters.Resources.Age) = (14, 14);
+        (filters.Drills.Age, filters.Sessions.Age, filters.Resources.Age) = (14, 14, 14);
         _api.IsLibraryEmpty = true;
         IRenderedComponent<Drills> cut = _context.Render<Drills>();
 
         await cut.FindAll("button").Single(button => button.TextContent.Trim() == "Clear filters").ClickAsync();
 
         filters.Drills.Age.Should().BeNull();
+        filters.Sessions.Age.Should().BeNull();
         filters.Resources.Age.Should().BeNull();
     }
 
@@ -167,6 +171,84 @@ public sealed class CoachingPagesTests : IAsyncDisposable
 
         cut.Markup.Should().Contain("We couldn't find that", "the API would refuse the change");
     }
+
+    [Fact]
+    public void Session_IsBuiltFromDrillsAndActivities()
+    {
+        IRenderedComponent<SessionForm> cut = _context.Render<SessionForm>();
+        cut.FindAll("input")[0].Input("Tuesday");
+        cut.FindAll("input")[1].Input("Passing");
+
+        cut.Find("[aria-label='Add another activity to Skills']").Click();
+        cut.Find("[aria-label='Skills'] li input").Input("Water break");
+        cut.Find("[aria-label='Move Water break up']").Click();
+
+        cut.FindAll("[aria-label='Skills'] li").Should().BeEmpty();
+        cut.FindAll("[aria-label='Warm-up'] li").Should().ContainSingle("past the top of a section is the one before it");
+        cut.Find("[aria-label='Move Water break up']").HasAttribute("disabled").Should().BeTrue();
+        cut.Find("[role=status]").TextContent.Should().Contain("5 minutes in total").And.Contain("Moved Water break to Warm-up, number 1");
+
+        cut.FindAll("button").Single(button => button.TextContent.Trim() == "Save draft").Click();
+
+        _api.Bodies.Should().ContainSingle().Which.Should().Contain("\"items\":[{\"section\":0,\"drillId\":null,\"title\":\"Water break\",\"minutes\":5,\"note\":null}]");
+    }
+
+    [Fact]
+    public void DrillPicker_OffersDrillsAndSaysWhatWasAdded()
+    {
+        DrillSummary? picked = null;
+        IRenderedComponent<DrillPicker> cut = _context.Render<DrillPicker>(parameters => parameters
+            .Add(picker => picker.Query, new LibraryQuery { Section = DrillSection.Skills })
+            .Add(picker => picker.OnPicked, drill => picked = drill));
+
+        cut.Find("[aria-label='Add Third man run']").Click();
+
+        picked!.Id.Should().Be(ItemId);
+        cut.Find(".drill-picker__status").TextContent.Should().Be("Added Third man run.");
+        _api.Requests.Should().Equal("GET /coaching/drills?view=Library&page=1&pageSize=24&section=Skills");
+    }
+
+    [Fact]
+    public void DrillPicker_StopsWhenTheSessionIsFull()
+    {
+        IRenderedComponent<DrillPicker> cut = _context.Render<DrillPicker>(parameters => parameters
+            .Add(picker => picker.Query, new LibraryQuery())
+            .Add(picker => picker.IsFull, true));
+
+        cut.Find("[aria-label='Add Third man run']").HasAttribute("disabled").Should().BeTrue();
+        cut.Find(".drill-picker__status").TextContent.Should().Contain("The session is full");
+    }
+
+    [Fact]
+    public void Session_ShowsTimesEquipmentAndMissingDrills()
+    {
+        IRenderedComponent<SessionView> cut = _context.Render<SessionView>(parameters => parameters.Add(page => page.Id, ItemId));
+
+        cut.FindAll(".session-page__time").Select(time => time.TextContent).Should().Equal("0 to 5 min", "5 to 25 min", "25 to 35 min");
+        cut.Find("aside").TextContent.Should().Contain("35 minutes").And.Contain("At least 6").And.Contain("4 footballs");
+        cut.Find(".session-page__missing").ParentElement!.TextContent.Should().Contain("Old drill");
+        cut.Markup.Should().Contain("Left foot only");
+    }
+
+    [Fact]
+    public void SessionSheet_HasThePlanThenEachDrill()
+    {
+        IRenderedComponent<SessionPrint> cut = _context.Render<SessionPrint>(parameters => parameters.Add(page => page.Id, ItemId));
+
+        cut.FindAll("tbody tr").Should().HaveCount(3);
+        cut.Find("table").TextContent.Should().Contain("3. Old drill").And.Contain("no longer in the library");
+        cut.FindAll(".session-print__drill h2").Should().ContainSingle().Which.TextContent.Should().Be("2. Third man run");
+        cut.Find(".drill-sheet").TextContent.Should().Contain("20 minutes, 6 or more players").And.Contain("Left foot only");
+    }
+
+    [Theory]
+    [InlineData(1, "1 minute")]
+    [InlineData(45, "45 minutes")]
+    [InlineData(60, "1 hour")]
+    [InlineData(75, "1 h 15 min")]
+    [InlineData(120, "2 hours")]
+    public void Minutes_AreEasyToRead(int minutes, string expected) =>
+        CoachingDisplay.MinutesLabel(minutes).Should().Be(expected);
 
     [Fact]
     public async Task Coaches_AreAddedBySearching()
@@ -252,6 +334,11 @@ public sealed class CoachingPagesTests : IAsyncDisposable
                     Bodies.Add(await request.Content.ReadAsStringAsync(cancellationToken));
                 }
 
+                if (request.Method == HttpMethod.Post)
+                {
+                    return Json(HttpStatusCode.OK, $"\"{ItemId}\"");
+                }
+
                 return Json(PutStatus, """{"detail":"Someone else changed this since you opened it."}""");
             }
 
@@ -268,6 +355,16 @@ public sealed class CoachingPagesTests : IAsyncDisposable
                     {"items":[{"id":"{{ItemId}}","title":"Third man run","summary":"Support play","section":1,"focus":16,"minAge":12,"maxAge":21,
                       "durationMinutes":10,"minPlayers":6,"status":2,"authorName":"Pat","diagram":null}],
                      "totalCount":1,"page":1,"pageSize":24,"awaitingReview":{{(Permissions.Contains("coaching:manage") ? 2 : 0)}} }
+                    """,
+                _ when path.StartsWith("/coaching/sessions/", StringComparison.Ordinal) => $$"""
+                    {"id":"{{ItemId}}","content":{"title":"Tuesday","summary":"Passing","audience":{"code":1,"group":0,"minAge":12,"maxAge":21},"items":[
+                       {"section":0,"title":"Jog","minutes":5},
+                       {"section":1,"drillId":"{{ItemId}}","title":"Old name","minutes":20,"note":"Left foot only"},
+                       {"section":1,"drillId":"0198a000-0000-7000-8000-000000000009","title":"Old drill","minutes":10}]},
+                     "drills":[{"id":"{{ItemId}}","status":2,"content":{"title":"Third man run","summary":"Support play","section":1,"focus":16,
+                       "audience":{"code":1,"group":0,"minAge":12,"maxAge":21},"durationMinutes":10,"minPlayers":6,"equipment":"4 footballs","diagram":null} }],
+                     "publication":{"status":2,"authorName":"Pat","version":3,"updatedAtUtc":"2026-12-29T20:00:00Z","canEdit":false,"canDelete":false,"actions":[]}
+                    }
                     """,
                 _ => $$"""
                     {"id":"{{ItemId}}","content":{"title":"Third man run","summary":"Support play","section":1,"setting":0,"focus":4112,

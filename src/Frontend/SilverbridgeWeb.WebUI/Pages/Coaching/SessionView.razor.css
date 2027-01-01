@@ -1,0 +1,120 @@
+.session-page {
+    padding-block: 2rem 4rem;
+}
+
+.session-page__back {
+    color: var(--mud-palette-primary);
+    display: inline-block;
+    margin-top: .75rem;
+}
+
+.session-page__columns {
+    display: grid;
+    gap: 2rem;
+    grid-template-columns: minmax(0, 1fr);
+    overflow-wrap: anywhere;
+}
+
+.session-page h2 {
+    font-size: 1.25rem;
+    margin: 0 0 .75rem;
+}
+
+.session-page section + section {
+    margin-top: 1.75rem;
+}
+
+.session-page ol {
+    display: grid;
+    gap: .75rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.session-page ol li {
+    background: var(--mud-palette-surface);
+    border: 1px solid var(--mud-palette-divider);
+    border-radius: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    overflow: hidden;
+}
+
+.session-page__picture {
+    flex: 0 1 13rem;
+}
+
+.session-page__part {
+    flex: 1 1 16rem;
+    padding: .875rem 1.125rem;
+}
+
+.session-page__part p,
+.session-page h3 {
+    margin: 0 0 .25rem;
+}
+
+.session-page h3 {
+    font-size: 1.0625rem;
+}
+
+.session-page h3 a {
+    color: inherit;
+    text-decoration: underline;
+}
+
+.session-page__time {
+    color: var(--mud-palette-primary);
+    font-size: .875rem;
+    font-weight: 700;
+}
+
+.session-page__missing {
+    color: var(--mud-palette-error);
+}
+
+.session-page__note {
+    border-left: 3px solid var(--mud-palette-primary);
+    padding-left: .625rem;
+}
+
+.session-page dl {
+    display: grid;
+    gap: .75rem 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    margin: 0 0 1.5rem;
+}
+
+.session-page dt,
+.session-page aside li span {
+    color: var(--mud-palette-text-secondary);
+    font-size: .875rem;
+}
+
+.session-page dd {
+    font-weight: 600;
+    margin: 0;
+}
+
+.session-page aside ul {
+    margin: 0 0 1.5rem;
+    padding-inline-start: 1.25rem;
+}
+
+.session-page__notes {
+    margin: 0;
+    white-space: pre-line;
+}
+
+@media (min-width: 1000px) {
+    .session-page__columns {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 599px) {
+    .session-page__picture {
+        flex-basis: 100%;
+    }
+}

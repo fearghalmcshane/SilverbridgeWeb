@@ -1,0 +1,293 @@
+@page "/coaching/sessions/new"
+@page "/coaching/sessions/{Id:guid}/edit"
+@attribute [Authorize]
+@inherits CoachingPage
+@inject CoachingFilters Filters
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+@using System.Text.Json
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Authorization
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<PageTitle>@Heading - Silverbridge Harps GAC</PageTitle>
+
+<NavigationLock ConfirmExternalNavigation="HasChanges" OnBeforeInternalNavigation="ConfirmLeavingAsync" />
+
+<div class="page-container session-form-page">
+    <PageHeader Eyebrow="Sessions" Title="@Heading" Description="Only you can see it until you send it for approval." />
+
+    <CoachingState State="State" OnRetry="ReloadAsync" BackHref="/coaching/sessions">
+        <div class="session-form">
+            <PrivacyReminder />
+
+            <MudTextField T="string" @bind-Value="_content.Title" Label="Name" Variant="Variant.Outlined" MaxLength="120" Immediate="true" />
+            <MudTextField T="string" @bind-Value="_content.Summary" Label="In a sentence" Variant="Variant.Outlined" MaxLength="300" Immediate="true"
+                          HelperText="What the session is for. Coaches see this in the list." />
+
+            <div class="session-form__plan">
+                <h2>Plan it</h2>
+                <p class="session-form__total" role="status">
+                    @CoachingDisplay.MinutesLabel(_content.Items.Sum(item => item.Minutes)) in total@(_moved is null ? "" : $". {_moved}")
+                </p>
+
+                @foreach (DrillSection section in Enum.GetValues<DrillSection>())
+                {
+                    SessionItem[] items = [.. _content.Items.Where(item => item.Section == section)];
+
+                    <section class="session-form__section" aria-label="@CoachingDisplay.LabelFor(section)">
+                        <header>
+                            <h3>@CoachingDisplay.LabelFor(section)</h3>
+                            @if (items.Length > 0)
+                            {
+                                <span>@CoachingDisplay.MinutesLabel(items.Sum(item => item.Minutes))</span>
+                            }
+                            <div class="session-form__add">
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="IsFull"
+                                           aria-label="@($"Add a drill to {CoachingDisplay.LabelFor(section)}")" OnClick="@(() => OpenPicker(section))">Drill</MudButton>
+                                <MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" Disabled="IsFull"
+                                           aria-label="@($"Add another activity to {CoachingDisplay.LabelFor(section)}")"
+                                           OnClick="@(() => Add(new SessionItem { Section = section, Minutes = 5 }))">Activity</MudButton>
+                            </div>
+                        </header>
+
+                        @if (items.Length > 0)
+                        {
+                            <ol>
+                                @foreach (SessionItem item in items)
+                                {
+                                    string name = string.IsNullOrWhiteSpace(item.Title) ? "activity" : item.Title;
+
+                                    <li @key="item">
+                                        @if (item.DrillId is { } drillId)
+                                        {
+                                            <p class="session-form__drill">
+                                                <a href="@($"/coaching/drills/{drillId}")" target="_blank">@(item.Title ?? "Deleted drill")</a>
+                                                @if (_missing.Contains(drillId))
+                                                {
+                                                    <span class="session-form__missing">Not in the library any more</span>
+                                                }
+                                            </p>
+                                        }
+                                        else
+                                        {
+                                            <MudTextField T="string" @bind-Value="item.Title" Label="Activity" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="120"
+                                                          Immediate="true" Placeholder="For example: water break" />
+                                        }
+                                        <MudNumericField T="int" @bind-Value="item.Minutes" Label="Minutes" Variant="Variant.Outlined" Margin="Margin.Dense" Min="1" Max="180" Immediate="true" />
+                                        <div class="session-form__note">
+                                            <MudTextField T="string" @bind-Value="item.Note" Label="Note (optional)" Variant="Variant.Outlined" Margin="Margin.Dense" MaxLength="500" Immediate="true" />
+                                        </div>
+                                        <div class="session-form__order">
+                                            <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Disabled="@(!CanMove(item, -1))" aria-label="@($"Move {name} up")" OnClick="@(() => Move(item, -1))" />
+                                            <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Disabled="@(!CanMove(item, 1))" aria-label="@($"Move {name} down")" OnClick="@(() => Move(item, 1))" />
+                                            <MudIconButton Icon="@Icons.Material.Filled.Close" aria-label="@($"Take out {name}")" OnClick="@(() => Remove(item))" />
+                                        </div>
+                                    </li>
+                                }
+                            </ol>
+                        }
+                    </section>
+                }
+            </div>
+
+            <MudTextField T="string" @bind-Value="_content.Notes" Label="Notes for the whole session (optional)" Variant="Variant.Outlined" Lines="4" MaxLength="2000" Immediate="true" />
+
+            <h2>Help coaches find it</h2>
+            <AudienceFields Value="_content.Audience" />
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>
+            }
+
+            <div class="session-form__actions">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_isSaving" OnClick="SaveAsync">@SaveLabel</MudButton>
+                <MudButton Href="@(Id is null ? "/coaching/sessions" : $"/coaching/sessions/{Id}")" Variant="Variant.Text">Cancel</MudButton>
+            </div>
+        </div>
+    </CoachingState>
+</div>
+
+<MudDialog @bind-Visible="_isPicking" Options="PickerOptions">
+    <TitleContent><MudText Typo="Typo.h6">Add drills to @CoachingDisplay.LabelFor(_pickingFor)</MudText></TitleContent>
+    <DialogContent>
+        <DrillPicker Query="_picker" IsFull="IsFull" OnPicked="AddDrill" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => _isPicking = false)">Done</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private static readonly DialogOptions PickerOptions = new() { MaxWidth = MaxWidth.Large, FullWidth = true, CloseButton = true };
+
+    private SessionContent _content = new();
+    private HashSet<Guid> _missing = [];
+    private string _saved = string.Empty;
+    private int _version;
+    private LibraryQuery _picker = new();
+    private DrillSection _pickingFor;
+    private bool _isPicking;
+    private bool _isSaving;
+    private bool _isLeaving;
+    private string? _moved;
+    private string? _error;
+
+    [Parameter]
+    public Guid? Id { get; set; }
+
+    protected override Guid? RouteId => Id;
+
+    protected override string RequiredPermission => AppPermissions.WriteCoachingLibrary;
+
+    private string Heading => Id is null ? "New session" : "Edit session";
+
+    private string SaveLabel => (_isSaving, Id) switch
+    {
+        (true, _) => "Saving...",
+        (_, null) => "Save draft",
+        _ => "Save changes"
+    };
+
+    private bool IsFull => _content.Items.Count >= SessionContent.MaxItems;
+
+    private bool HasChanges => !_isLeaving && Snapshot() != _saved;
+
+    protected override async Task<bool> LoadAsync()
+    {
+        _content = new();
+        _missing = [];
+        _version = 0;
+        _isPicking = false;
+        _isLeaving = false;
+        _moved = null;
+        _error = null;
+
+        if (Id is { } id)
+        {
+            SessionDetails? session = await CoachingApiClient.GetSessionAsync(id);
+            if (session is not { Publication.CanEdit: true })
+            {
+                return false;
+            }
+
+            _content = session.Content;
+            _version = session.Publication.Version;
+
+            var titles = session.Drills.ToDictionary(drill => drill.Id, drill => drill.Content.Title);
+            foreach (SessionItem item in _content.Items.Where(item => item.DrillId is not null))
+            {
+                if (titles.TryGetValue(item.DrillId!.Value, out string? title))
+                {
+                    item.Title = title;
+                }
+                else
+                {
+                    _missing.Add(item.DrillId.Value);
+                }
+            }
+        }
+
+        _saved = Snapshot();
+        return true;
+    }
+
+    private string Snapshot() => JsonSerializer.Serialize(_content);
+
+    private void OpenPicker(DrillSection section)
+    {
+        LibraryQuery team = Filters.Drills;
+        _picker = new() { Age = team.Age, Group = team.Group, Code = team.Code, Section = section };
+        _pickingFor = section;
+        _isPicking = true;
+    }
+
+    private void AddDrill(DrillSummary drill) =>
+        Add(new SessionItem { Section = _pickingFor, DrillId = drill.Id, Title = drill.Title, Minutes = drill.DurationMinutes });
+
+    /// <summary>At the end of its section. The list always stays in the order of the sections.</summary>
+    private void Add(SessionItem item)
+    {
+        _content.Items.Insert(_content.Items.Count(other => other.Section <= item.Section), item);
+        _moved = null;
+    }
+
+    private void Remove(SessionItem item)
+    {
+        _content.Items.Remove(item);
+        _moved = $"Took out {item.Title}";
+    }
+
+    private bool CanMove(SessionItem item, int by) =>
+        IsNextInSection(item, by) || Enum.IsDefined(item.Section + by);
+
+    private bool IsNextInSection(SessionItem item, int by) =>
+        _content.Items.ElementAtOrDefault(_content.Items.IndexOf(item) + by)?.Section == item.Section;
+
+    /// <summary>Past the top or bottom of its section, an item goes into the next one.</summary>
+    private void Move(SessionItem item, int by)
+    {
+        int index = _content.Items.IndexOf(item);
+        if (IsNextInSection(item, by))
+        {
+            (_content.Items[index], _content.Items[index + by]) = (_content.Items[index + by], item);
+        }
+        else
+        {
+            item.Section += by;
+        }
+
+        _moved = $"Moved {item.Title} to {CoachingDisplay.LabelFor(item.Section)}, number {_content.Items.Where(other => other.Section == item.Section).ToList().IndexOf(item) + 1}";
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = Validate();
+        if (_error is not null)
+        {
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            Guid id;
+            if (Id is null)
+            {
+                id = await CoachingApiClient.CreateSessionAsync(_content);
+            }
+            else
+            {
+                id = Id.Value;
+                await CoachingApiClient.EditSessionAsync(id, _content, _version);
+            }
+
+            _isLeaving = true;
+            Navigation.NavigateTo($"/coaching/sessions/{id}");
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            _error = DescribeError(exception);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private string? Validate() => _content switch
+    {
+        _ when string.IsNullOrWhiteSpace(_content.Title) => "Give the session a name.",
+        _ when string.IsNullOrWhiteSpace(_content.Summary) => "Say what the session is for in a sentence.",
+        _ when _content.Items.Count == 0 => "Add at least one drill or activity.",
+        _ when _content.Items.Any(item => item.DrillId is null && string.IsNullOrWhiteSpace(item.Title)) => "Give every activity a name.",
+        _ => null
+    };
+
+    private Task ConfirmLeavingAsync(LocationChangingContext context) =>
+        HasChanges ? ConfirmLeavingAsync(JSRuntime, context) : Task.CompletedTask;
+}

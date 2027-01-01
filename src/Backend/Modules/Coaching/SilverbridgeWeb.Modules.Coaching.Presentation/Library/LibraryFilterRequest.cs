@@ -3,7 +3,7 @@ using SilverbridgeWeb.Modules.Coaching.Domain.Library;
 
 namespace SilverbridgeWeb.Modules.Coaching.Presentation.Library;
 
-/// <summary>The query string that both lists share.</summary>
+/// <summary>The query string that every list shares.</summary>
 internal sealed record LibraryFilterRequest(
     LibraryView? View,
     string? Search,

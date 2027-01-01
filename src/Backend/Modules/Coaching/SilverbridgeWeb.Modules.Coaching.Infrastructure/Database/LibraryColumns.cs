@@ -4,7 +4,7 @@ using SilverbridgeWeb.Modules.Coaching.Domain.Library;
 
 namespace SilverbridgeWeb.Modules.Coaching.Infrastructure.Database;
 
-/// <summary>The columns that drills and resources share. <c>LibraryFilter</c> queries them by these names.</summary>
+/// <summary>The columns that drills, sessions and resources share. <c>LibraryFilter</c> queries them by these names.</summary>
 internal static class LibraryColumns
 {
     public static void Configure(ComplexPropertyBuilder<Audience> audience)

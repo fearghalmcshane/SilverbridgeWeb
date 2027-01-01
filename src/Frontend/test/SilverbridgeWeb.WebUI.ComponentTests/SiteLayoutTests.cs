@@ -54,9 +54,9 @@ public sealed class SiteLayoutTests : IAsyncDisposable
     }
 
     [Theory]
-    [InlineData("Administrator", 3)]
-    [InlineData("Coaching Officer", 3)]
-    [InlineData("Coach", 2)]
+    [InlineData("Administrator", 4)]
+    [InlineData("Coaching Officer", 4)]
+    [InlineData("Coach", 3)]
     [InlineData("Member", 0)]
     public void DrawerShowsTheCoachingLinksForTheRole(string role, int expectedLinks)
     {

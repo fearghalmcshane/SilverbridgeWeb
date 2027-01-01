@@ -11,6 +11,11 @@ internal sealed class DrillRepository(CoachingDbContext context) : IDrillReposit
         return await context.Drills.SingleOrDefaultAsync(d => d.Id == id, cancellationToken);
     }
 
+    public async Task<IReadOnlyCollection<Drill>> GetManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default)
+    {
+        return ids.Count == 0 ? [] : await context.Drills.AsNoTracking().Where(d => ids.Contains(d.Id)).ToListAsync(cancellationToken);
+    }
+
     public void Insert(Drill drill)
     {
         context.Drills.Add(drill);

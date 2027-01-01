@@ -59,6 +59,18 @@ h1:focus,
     outline-offset: 3px;
 }
 
+/* Only the sheet, when a page has one. The scoped styles are in PrintSheet. */
+@media print {
+    body:has(.print-sheet) :is(.skip-link, .app-header, .app-drawer, .site-footer, .test-site-banner) {
+        display: none !important;
+    }
+
+    body:has(.print-sheet) :is(.app-main, .app-content-column, .page-container) {
+        min-height: 0;
+        padding: 0 !important;
+    }
+}
+
 .skip-link {
     position: fixed;
     top: 0.5rem;

@@ -1,0 +1,42 @@
+@inject IJSRuntime JSRuntime
+
+<div class="print-sheet-tools">
+    <a href="@BackHref">@BackLabel</a>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Print" OnClick="PrintAsync">Print</MudButton>
+</div>
+
+@if (_failed)
+{
+    <p role="alert">The print window didn't open. Use your browser's own Print command instead.</p>
+}
+
+<article class="print-sheet">
+    @ChildContent
+</article>
+
+@code {
+    private bool _failed;
+
+    [Parameter, EditorRequired]
+    public string BackHref { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired]
+    public string BackLabel { get; set; } = string.Empty;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private async Task PrintAsync()
+    {
+        try
+        {
+            await using IJSObjectReference module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", "./js/printPage.js");
+            await module.InvokeVoidAsync("printPage");
+            _failed = false;
+        }
+        catch (Exception exception) when (exception is JSException or JSDisconnectedException or OperationCanceledException)
+        {
+            _failed = true;
+        }
+    }
+}

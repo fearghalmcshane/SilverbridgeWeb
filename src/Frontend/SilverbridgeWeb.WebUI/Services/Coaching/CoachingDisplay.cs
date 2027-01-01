@@ -25,12 +25,25 @@ internal static class CoachingDisplay
         _ => $"Ages {minAge} to {maxAge}"
     };
 
+    public static string SuitsLabel(Audience audience) =>
+        $"{AgesLabel(audience.MinAge, audience.MaxAge)}, {LabelFor(audience.Group).ToLowerInvariant()}";
+
     public static string PlayersLabel(int minPlayers, int? maxPlayers) => maxPlayers switch
     {
         null => $"{minPlayers} or more players",
         _ when maxPlayers == minPlayers => $"{minPlayers} players",
         _ => $"{minPlayers} to {maxPlayers} players"
     };
+
+    public static string MinutesLabel(int minutes) => minutes switch
+    {
+        1 => "1 minute",
+        < 60 => $"{minutes} minutes",
+        _ when minutes % 60 == 0 => minutes == 60 ? "1 hour" : $"{minutes / 60} hours",
+        _ => $"{minutes / 60} h {minutes % 60} min"
+    };
+
+    public static string DrillCountLabel(int count) => count == 1 ? "1 drill" : $"{count} drills";
 
     public static string FocusLabel(DrillFocus focus) =>
         string.Join(", ", Focuses.Where(value => focus.HasFlag(value)).Select(LabelFor));

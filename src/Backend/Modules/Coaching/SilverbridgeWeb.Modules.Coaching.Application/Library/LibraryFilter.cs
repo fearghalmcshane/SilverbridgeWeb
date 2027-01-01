@@ -3,7 +3,7 @@ using SilverbridgeWeb.Modules.Coaching.Domain.Library;
 
 namespace SilverbridgeWeb.Modules.Coaching.Application.Library;
 
-/// <summary>The filters that drills and resources share.</summary>
+/// <summary>The filters that drills, sessions and resources share.</summary>
 public sealed record LibraryFilter(
     LibraryView View,
     string? Search,

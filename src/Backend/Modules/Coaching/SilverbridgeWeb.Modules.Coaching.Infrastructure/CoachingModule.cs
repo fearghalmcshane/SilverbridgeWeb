@@ -9,10 +9,12 @@ using SilverbridgeWeb.Modules.Coaching.Application.Abstractions.Data;
 using SilverbridgeWeb.Modules.Coaching.Application.Abstractions.Storage;
 using SilverbridgeWeb.Modules.Coaching.Domain.Drills;
 using SilverbridgeWeb.Modules.Coaching.Domain.Resources;
+using SilverbridgeWeb.Modules.Coaching.Domain.Sessions;
 using SilverbridgeWeb.Modules.Coaching.Infrastructure.Database;
 using SilverbridgeWeb.Modules.Coaching.Infrastructure.Drills;
 using SilverbridgeWeb.Modules.Coaching.Infrastructure.FileStorage;
 using SilverbridgeWeb.Modules.Coaching.Infrastructure.Resources;
+using SilverbridgeWeb.Modules.Coaching.Infrastructure.Sessions;
 
 namespace SilverbridgeWeb.Modules.Coaching.Infrastructure;
 
@@ -47,6 +49,8 @@ public static class CoachingModule
         services.AddScoped<IDrillRepository, DrillRepository>();
 
         services.AddScoped<IResourceRepository, ResourceRepository>();
+
+        services.AddScoped<ISessionRepository, SessionRepository>();
 
         services.AddSingleton<ICoachingFileStorage>(sp => new AzureBlobCoachingFileStorage(
             sp.GetKeyedService<BlobContainerClient>(FilesConnectionName),
