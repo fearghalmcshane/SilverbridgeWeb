@@ -1,7 +1,5 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <Sdk Name="Aspire.AppHost.Sdk" Version="17.0.2" />
-
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsAspireHost>true</IsAspireHost>
@@ -19,12 +17,6 @@
     <PackageReference Include="Azure.Storage.Blobs" />
     <!-- Lifts the vulnerable transitive YamlDotNet (see Directory.Packages.props). -->
     <PackageReference Include="YamlDotNet" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <ProjectReference Include="..\..\Backend\API\SilverbridgeWeb.Api\SilverbridgeWeb.Api.csproj" />
-    <ProjectReference Include="..\..\Backend\SilverbridgeWeb.Migrator\SilverbridgeWeb.Migrator.csproj" />
-    <ProjectReference Include="..\..\Frontend\SilverbridgeWeb.WebUI\SilverbridgeWeb.WebUI.csproj" />
   </ItemGroup>
 
 </Project>

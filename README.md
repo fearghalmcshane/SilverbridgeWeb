@@ -85,9 +85,9 @@ test types, filters and what CI runs.
 
 The solution targets `net11.0` centrally in `Directory.Build.props`. CI and the deploy
 workflows use the .NET 11 SDK; `global.json` selects Microsoft Testing Platform but does not
-pin an SDK version. The Aspire AppHost SDK and hosting packages are versioned separately.
-The current AppHost SDK emits `ASPIRE012` because `Aspire.AppHost.Sdk` is obsolete; review
-its migration guidance before removing it. A single-file AppHost would be a separate change.
+pin an SDK version. The Aspire hosting packages are versioned separately.
+The AppHost uses the plain `Microsoft.NET.Sdk` and finds the projects by path (`AddDotnetProject`).
+A single-file AppHost would be a separate change.
 
 Before promoting an upgrade, run the Release build, the non-browser tests (including the
 Docker-backed integration tests), and the Playwright browser tests. Review the mixed EF Core
