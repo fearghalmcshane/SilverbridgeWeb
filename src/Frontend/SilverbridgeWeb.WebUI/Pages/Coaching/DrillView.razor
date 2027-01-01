@@ -19,6 +19,7 @@
             <PublicationPanel Type="LibraryItemType.Drill" Id="_drill.Id" Publication="_drill.Publication"
                               EditHref="@($"/coaching/drills/{_drill.Id}/edit")" ListHref="/coaching/drills" OnChanged="ReloadAsync">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="_isDuplicating" OnClick="DuplicateAsync">Copy and adapt</MudButton>
+                <MudButton Href="@($"/coaching/drills/{_drill.Id}/print")" Variant="Variant.Outlined" Color="Color.Primary">Print sheet</MudButton>
             </PublicationPanel>
 
             @if (_error is not null)
@@ -83,7 +84,7 @@
         ("Part of session", CoachingDisplay.LabelFor(content.Section)),
         ("Time", $"{content.DurationMinutes} minutes"),
         ("Players", CoachingDisplay.PlayersLabel(content.MinPlayers, content.MaxPlayers)),
-        ("Suits", $"{CoachingDisplay.AgesLabel(content.Audience.MinAge, content.Audience.MaxAge)}, {CoachingDisplay.LabelFor(content.Audience.Group).ToLowerInvariant()}"),
+        ("Suits", CoachingDisplay.SuitsLabel(content.Audience)),
         ("Code", CoachingDisplay.LabelFor(content.Audience.Code)),
         ("Works on", CoachingDisplay.FocusLabel(content.Focus)),
         ("Where", content.Setting.ToString()),

@@ -34,6 +34,28 @@ internal sealed class CoachingApiClient(HttpClient httpClient) : IApiClient
     public Task EditDrillAsync(Guid id, DrillContent content, int version, CancellationToken cancellationToken = default) =>
         PutAsync($"drills/{id}", new { Content = content, Version = version }, cancellationToken);
 
+    public Task<LibraryPage<SessionSummary>> GetSessionsAsync(LibraryQuery query, CancellationToken cancellationToken = default) =>
+        GetAsync<LibraryPage<SessionSummary>>($"{BaseEndpoint}/sessions{query.ToQueryString()}", cancellationToken)!;
+
+    /// <returns>The session, or <see langword="null"/> when it doesn't exist or isn't shared with this coach.</returns>
+    public Task<SessionDetails?> GetSessionAsync(Guid id, CancellationToken cancellationToken = default) =>
+        GetAsync<SessionDetails>($"{BaseEndpoint}/sessions/{id}", cancellationToken, isOptional: true);
+
+    public async Task<Guid> CreateSessionAsync(SessionContent content, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsJsonAsync($"{BaseEndpoint}/sessions", content, cancellationToken);
+        return await ReadIdAsync(response, cancellationToken);
+    }
+
+    public async Task<Guid> DuplicateSessionAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await httpClient.PostAsync($"{BaseEndpoint}/sessions/{id}/duplicate", null, cancellationToken);
+        return await ReadIdAsync(response, cancellationToken);
+    }
+
+    public Task EditSessionAsync(Guid id, SessionContent content, int version, CancellationToken cancellationToken = default) =>
+        PutAsync($"sessions/{id}", new { Content = content, Version = version }, cancellationToken);
+
     public Task<LibraryPage<ResourceSummary>> GetResourcesAsync(LibraryQuery query, CancellationToken cancellationToken = default) =>
         GetAsync<LibraryPage<ResourceSummary>>($"{BaseEndpoint}/resources{query.ToQueryString()}", cancellationToken)!;
 
@@ -103,7 +125,12 @@ internal sealed class CoachingApiClient(HttpClient httpClient) : IApiClient
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
-    private static string PathFor(LibraryItemType type) => type == LibraryItemType.Drill ? "drills" : "resources";
+    private static string PathFor(LibraryItemType type) => type switch
+    {
+        LibraryItemType.Drill => "drills",
+        LibraryItemType.Session => "sessions",
+        _ => "resources"
+    };
 
     private async Task<T?> GetAsync<T>(string path, CancellationToken cancellationToken, bool isOptional = false)
         where T : class
@@ -159,7 +186,8 @@ internal sealed class CoachingApiClient(HttpClient httpClient) : IApiClient
 public enum LibraryItemType
 {
     Drill = 0,
-    Resource = 1
+    Resource = 1,
+    Session = 2
 }
 
 public enum LibraryView
@@ -258,7 +286,7 @@ public enum ResourceCategory
     Other = 8
 }
 
-/// <summary>What a coach is looking for. The drill and resource pages each keep one.</summary>
+/// <summary>What a coach is looking for. Each library page keeps one.</summary>
 public sealed class LibraryQuery
 {
     public const int PageSize = 24;
@@ -393,6 +421,53 @@ public sealed record DrillSummary
     public PublicationStatus Status { get; init; }
     public required string AuthorName { get; init; }
     public JsonElement? Diagram { get; init; }
+}
+
+/// <remarks>Settable, because the form binds to it.</remarks>
+public sealed class SessionContent
+{
+    public const int MaxItems = 40;
+
+    public string Title { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public string? Notes { get; set; }
+    public Audience Audience { get; set; } = new();
+
+    /// <summary>In the order they happen.</summary>
+    public IList<SessionItem> Items { get; init; } = [];
+}
+
+/// <remarks>A class, not a record: two water breaks are two different parts of a session.</remarks>
+public sealed class SessionItem
+{
+    public DrillSection Section { get; set; }
+
+    /// <summary><see langword="null"/> for an activity that isn't a drill.</summary>
+    public Guid? DrillId { get; init; }
+
+    public string? Title { get; set; }
+    public int Minutes { get; set; }
+    public string? Note { get; set; }
+}
+
+/// <param name="Drills">As they are now, without any that were deleted or taken out of the library.</param>
+public sealed record SessionDetails(Guid Id, SessionContent Content, IReadOnlyList<SessionDrill> Drills, Publication Publication);
+
+public sealed record SessionDrill(Guid Id, DrillContent Content, PublicationStatus Status);
+
+public sealed record SessionSummary
+{
+    public required Guid Id { get; init; }
+    public required string Title { get; init; }
+    public required string Summary { get; init; }
+    public int MinAge { get; init; }
+    public int MaxAge { get; init; }
+    public GaelicCode Code { get; init; }
+    public PlayerGroup Group { get; init; }
+    public int DurationMinutes { get; init; }
+    public int DrillCount { get; init; }
+    public PublicationStatus Status { get; init; }
+    public required string AuthorName { get; init; }
 }
 
 /// <remarks>Settable, because the form binds to it.</remarks>

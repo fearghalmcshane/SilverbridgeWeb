@@ -1,0 +1,36 @@
+@page "/coaching/drills/{Id:guid}/print"
+@attribute [Authorize]
+@inherits CoachingPage
+
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+
+<PageTitle>@(_drill?.Content.Title ?? "Drill") - Silverbridge Harps GAC</PageTitle>
+
+<div class="page-container">
+    <CoachingState State="State" OnRetry="ReloadAsync">
+        @if (_drill is not null)
+        {
+            <PrintSheet @key="_drill.Id" BackHref="@($"/coaching/drills/{_drill.Id}")" BackLabel="Back to the drill">
+                <h1 class="drill-print__title">@_drill.Content.Title</h1>
+                <p>@_drill.Content.Summary</p>
+                <DrillSheet Drill="_drill.Content" />
+            </PrintSheet>
+        }
+    </CoachingState>
+</div>
+
+@code {
+    private DrillDetails? _drill;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override Guid? RouteId => Id;
+
+    protected override async Task<bool> LoadAsync()
+    {
+        _drill = await CoachingApiClient.GetDrillAsync(Id);
+        return _drill is not null;
+    }
+}

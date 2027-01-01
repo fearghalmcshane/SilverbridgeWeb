@@ -17,7 +17,7 @@ partial class CoachingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229201048_Initial";
+    public override string LastMigrationId => "20270101174713_AddSessions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -311,6 +311,109 @@ partial class CoachingDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_resources");
 
                 b.ToTable("resources", "coaching");
+            });
+
+        modelBuilder.Entity("SilverbridgeWeb.Modules.Coaching.Domain.Sessions.Session", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("Items")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("items");
+
+                b.Property<string>("Notes")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("notes");
+
+                b.Property<uint>("RowVersion")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.Property<string>("Summary")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("character varying(300)")
+                    .HasColumnName("summary");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("title");
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Audience", "SilverbridgeWeb.Modules.Coaching.Domain.Sessions.Session.Audience#Audience", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<string>("Code")
+                            .IsRequired()
+                            .HasMaxLength(20)
+                            .HasColumnType("character varying(20)")
+                            .HasColumnName("code");
+
+                        b1.Property<string>("Group")
+                            .IsRequired()
+                            .HasMaxLength(20)
+                            .HasColumnType("character varying(20)")
+                            .HasColumnName("player_group");
+
+                        b1.Property<int>("MaxAge")
+                            .HasColumnType("integer")
+                            .HasColumnName("max_age");
+
+                        b1.Property<int>("MinAge")
+                            .HasColumnType("integer")
+                            .HasColumnName("min_age");
+                    });
+
+                b.ComplexProperty(typeof(Dictionary<string, object>), "Publication", "SilverbridgeWeb.Modules.Coaching.Domain.Sessions.Session.Publication#Publication", b1 =>
+                    {
+                        b1.IsRequired();
+
+                        b1.Property<Guid>("AuthorId")
+                            .HasColumnType("uuid")
+                            .HasColumnName("author_id");
+
+                        b1.Property<string>("AuthorName")
+                            .IsRequired()
+                            .HasMaxLength(200)
+                            .HasColumnType("character varying(200)")
+                            .HasColumnName("author_name");
+
+                        b1.Property<DateTime>("CreatedAtUtc")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("created_at_utc");
+
+                        b1.Property<string>("ReviewNote")
+                            .HasMaxLength(1000)
+                            .HasColumnType("character varying(1000)")
+                            .HasColumnName("review_note");
+
+                        b1.Property<string>("Status")
+                            .IsRequired()
+                            .HasMaxLength(20)
+                            .HasColumnType("character varying(20)")
+                            .HasColumnName("status");
+
+                        b1.Property<DateTime>("UpdatedAtUtc")
+                            .HasColumnType("timestamp with time zone")
+                            .HasColumnName("updated_at_utc");
+
+                        b1.Property<int>("Version")
+                            .HasColumnType("integer")
+                            .HasColumnName("version");
+                    });
+
+                b.HasKey("Id")
+                    .HasName("pk_sessions");
+
+                b.ToTable("sessions", "coaching");
             });
 #pragma warning restore 612, 618
     }

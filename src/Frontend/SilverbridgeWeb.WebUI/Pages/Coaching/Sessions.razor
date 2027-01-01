@@ -1,0 +1,88 @@
+@page "/coaching/sessions"
+@attribute [Authorize]
+@inherits CoachingPage
+@inject CoachingFilters Filters
+
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<PageTitle>Sessions - Silverbridge Harps GAC</PageTitle>
+
+<div class="page-container coaching-library-page">
+    <PageHeader Eyebrow="Coaching" Title="Sessions" Description="Find a session to run, or build your own from the drills and share it.">
+        <Actions>
+            <MudButton Href="/coaching/sessions/new" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add">New session</MudButton>
+        </Actions>
+    </PageHeader>
+
+    <CoachingState State="State" OnRetry="ReloadAsync">
+        <LibraryFilters Query="Filters.Sessions" CanManage="CanManage" AwaitingReview="@(_sessions?.AwaitingReview ?? 0)" OnChanged="FiltersChangedAsync" />
+
+        <LibraryResults TItem="SessionSummary" Query="Filters.Sessions" Page="_sessions" IsLoading="_isLoading" Failed="_failed" Noun="session" OnChanged="FiltersChangedAsync">
+            <ItemTemplate Context="session">
+                <LibraryCard @key="session.Id" Href="@($"/coaching/sessions/{session.Id}")" Title="@session.Title" Summary="@session.Summary"
+                             Kind="@CoachingDisplay.LabelFor(session.Code)" AuthorName="@session.AuthorName" Status="session.Status"
+                             Facts="@([
+                                 CoachingDisplay.MinutesLabel(session.DurationMinutes),
+                                 CoachingDisplay.DrillCountLabel(session.DrillCount),
+                                 CoachingDisplay.AgesLabel(session.MinAge, session.MaxAge)
+                             ])" />
+            </ItemTemplate>
+        </LibraryResults>
+    </CoachingState>
+</div>
+
+@code {
+    private LibraryPage<SessionSummary>? _sessions;
+    private bool _isLoading;
+    private bool _failed;
+    private int _loadVersion;
+
+    protected override async Task<bool> LoadAsync()
+    {
+        await LoadSessionsAsync();
+        return true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && await Filters.LoadTeamAsync())
+        {
+            await LoadSessionsAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task FiltersChangedAsync()
+    {
+        await LoadSessionsAsync();
+        await Filters.SaveTeamAsync(Filters.Sessions);
+    }
+
+    private async Task LoadSessionsAsync()
+    {
+        int version = ++_loadVersion;
+        _isLoading = true;
+        _failed = false;
+
+        try
+        {
+            LibraryPage<SessionSummary> sessions = await CoachingApiClient.GetSessionsAsync(Filters.Sessions);
+
+            // A slower, earlier search must not replace the results of a later one.
+            if (version == _loadVersion)
+            {
+                _sessions = sessions;
+            }
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            _failed |= version == _loadVersion;
+        }
+        finally
+        {
+            _isLoading &= version != _loadVersion;
+        }
+    }
+}

@@ -1,0 +1,62 @@
+.session-print h1 {
+    font-size: 1.75rem;
+    line-height: 1.2;
+    margin: 0;
+}
+
+.session-print p,
+.session-print ul {
+    margin: .375rem 0;
+}
+
+.session-print ul {
+    padding-inline-start: 1.25rem;
+}
+
+.session-print h2,
+.session-print__drill h2 {
+    break-after: avoid;
+    font-size: 1.25rem;
+    margin: 1.25rem 0 .375rem;
+}
+
+.session-print table {
+    border-collapse: collapse;
+    overflow-wrap: break-word;
+    margin-top: 1rem;
+    width: 100%;
+}
+
+.session-print th,
+.session-print td {
+    border: 1px solid #555;
+    padding: .375rem .5rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+.session-print tr {
+    break-inside: avoid;
+}
+
+.session-print__notes {
+    white-space: pre-line;
+}
+
+.session-print__drill {
+    border-top: 2px solid #111;
+    margin-top: 2rem;
+}
+
+@media print {
+    .session-print__drill {
+        break-inside: avoid;
+    }
+
+    /* The plan has the first page to itself. */
+    .session-print + .session-print__drill {
+        border-top: 0;
+        break-before: page;
+        margin-top: 0;
+    }
+}

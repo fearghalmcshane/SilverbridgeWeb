@@ -1,0 +1,20 @@
+.drill-sheet {
+    display: grid;
+    gap: .625rem;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.drill-sheet p {
+    margin: 0;
+}
+
+.drill-sheet__note {
+    border-left: 3px solid #111;
+    padding-left: .625rem;
+}
+
+.drill-sheet__text {
+    orphans: 3;
+    white-space: pre-line;
+    widows: 3;
+}

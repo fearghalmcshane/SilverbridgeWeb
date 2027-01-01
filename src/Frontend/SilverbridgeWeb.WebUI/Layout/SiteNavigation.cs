@@ -53,6 +53,7 @@ internal static class SiteNavigation
         if (canManage || roles.Contains(AppRoles.Coach, StringComparer.Ordinal))
         {
             items.Add(new("Drills", "/coaching/drills", Icons.Material.Filled.SportsScore));
+            items.Add(new("Sessions", "/coaching/sessions", Icons.Material.Filled.EventNote));
             items.Add(new("Resources", "/coaching/resources", Icons.Material.Filled.MenuBook));
         }
 

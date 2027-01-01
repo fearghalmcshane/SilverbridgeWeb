@@ -137,9 +137,59 @@ public sealed class CoachingLibraryPostgreSqlTests(CoachingHost host) : IClassFi
     }
 
     [Fact]
+    public async Task Session_IsSharedWithItsDrillsAndFollowsThem()
+    {
+        string title = Unique("Tuesday");
+        string drillTitle = Unique("Third man run");
+        Guid drillId = await CreateDrillAsync(host.Pat, drillTitle);
+        Guid id = await CreateSessionAsync(host.Pat, title, drillId);
+
+        JsonElement listed = Assert.Single((await ListAsync(host.Pat, $"sessions?view=Mine&search={Uri.EscapeDataString(title)}")).GetProperty("items").EnumerateArray());
+        Assert.Equal(25, listed.GetProperty("durationMinutes").GetInt32());
+        Assert.Equal(1, listed.GetProperty("drillCount").GetInt32());
+
+        await ChangeStatusAsync(host.Pat, id, Submit, HttpStatusCode.BadRequest, kind: "sessions");
+        await ChangeStatusAsync(host.Pat, drillId, Submit, HttpStatusCode.NoContent);
+        await ChangeStatusAsync(host.Pat, id, Submit, HttpStatusCode.NoContent, kind: "sessions");
+        await ChangeStatusAsync(host.Officer, drillId, Publish, HttpStatusCode.NoContent);
+        await ChangeStatusAsync(host.Officer, id, Publish, HttpStatusCode.NoContent, kind: "sessions");
+
+        JsonElement shared = await GetAsync(host.Niamh, $"/coaching/sessions/{id}");
+        JsonElement items = shared.GetProperty("content").GetProperty("items");
+        Assert.Equal(["Jog", drillTitle], items.EnumerateArray().Select(item => item.GetProperty("title").GetString()!));
+        Assert.Equal(10, Assert.Single(shared.GetProperty("drills").EnumerateArray()).GetProperty("content").GetProperty("durationMinutes").GetInt32());
+
+        await ChangeStatusAsync(host.Officer, drillId, Archive, HttpStatusCode.NoContent);
+        Assert.Equal(0, (await GetAsync(host.Niamh, $"/coaching/sessions/{id}")).GetProperty("drills").GetArrayLength());
+
+        using HttpResponseMessage copied = await host.Niamh.PostAsync($"/coaching/sessions/{id}/duplicate", null, TestContext.Current.CancellationToken);
+        Guid copy = await copied.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+        using HttpResponseMessage edited = await host.Niamh.PutAsJsonAsync(
+            $"/coaching/sessions/{copy}", new { content = Session("Mine", null), version = 1 }, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, await StatusOfAsync(host.Pat, $"/coaching/sessions/{copy}"));
+        Assert.Equal(HttpStatusCode.NoContent, (await host.Niamh.DeleteAsync($"/coaching/sessions/{copy}", TestContext.Current.CancellationToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Session_CannotUseADrillTheCoachCannotSee()
+    {
+        Guid drillId = await CreateDrillAsync(host.Niamh, Unique("Private"));
+
+        using HttpResponseMessage response = await host.Pat.PostAsJsonAsync(
+            "/coaching/sessions", Session("Tuesday", drillId), TestContext.Current.CancellationToken);
+        using HttpResponseMessage empty = await host.Pat.PostAsJsonAsync(
+            "/coaching/sessions", new { title = "Empty", summary = "Nothing in it", items = Array.Empty<object>() }, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+    }
+
+    [Fact]
     public async Task Members_HaveNoAccess()
     {
         Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(host.Member, "/coaching/drills"));
+        Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(host.Member, "/coaching/sessions"));
         Assert.Equal(HttpStatusCode.Forbidden, await StatusOfAsync(host.Member, "/coaching/resources"));
     }
 
@@ -166,6 +216,28 @@ public sealed class CoachingLibraryPostgreSqlTests(CoachingHost host) : IClassFi
         }
     };
 
+    private static object Session(string title, Guid? drillId) => new
+    {
+        title,
+        summary = "Passing under pressure",
+        audience = new { code = 1, group = 0, minAge = 10, maxAge = 14 },
+        items = new object[]
+        {
+            drillId is null
+                ? new { section = 1, title = "Free play", minutes = 20 }
+                : new { section = 1, drillId, minutes = 20, note = "Left foot only" },
+            new { section = 0, title = "Jog", minutes = 5 }
+        }
+    };
+
+    private static async Task<Guid> CreateSessionAsync(HttpClient client, string title, Guid drillId)
+    {
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/coaching/sessions", Session(title, drillId), TestContext.Current.CancellationToken);
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return await response.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);
+    }
+
     private static async Task<Guid> CreateDrillAsync(HttpClient client, string title) =>
         await PostDrillAsync(client, Drill(title));
 
@@ -182,13 +254,13 @@ public sealed class CoachingLibraryPostgreSqlTests(CoachingHost host) : IClassFi
         await ChangeStatusAsync(host.Officer, id, Publish, HttpStatusCode.NoContent);
     }
 
-    private static async Task ChangeStatusAsync(HttpClient client, Guid id, int action, HttpStatusCode expected, string? note = null)
+    private static async Task ChangeStatusAsync(HttpClient client, Guid id, int action, HttpStatusCode expected, string? note = null, string kind = "drills")
     {
-        JsonElement drill = await GetAsync(client, $"/coaching/drills/{id}");
-        int version = drill.GetProperty("publication").GetProperty("version").GetInt32();
+        JsonElement item = await GetAsync(client, $"/coaching/{kind}/{id}");
+        int version = item.GetProperty("publication").GetProperty("version").GetInt32();
 
         using HttpResponseMessage response = await client.PutAsJsonAsync(
-            $"/coaching/drills/{id}/status", new { action, note, version }, TestContext.Current.CancellationToken);
+            $"/coaching/{kind}/{id}/status", new { action, note, version }, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, response.StatusCode);
     }

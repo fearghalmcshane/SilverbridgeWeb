@@ -1,0 +1,147 @@
+@page "/coaching/sessions/{Id:guid}"
+@attribute [Authorize]
+@inherits CoachingPage
+@inject NavigationManager Navigation
+
+@using SilverbridgeWeb.WebUI.Components.Coaching
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<PageTitle>@(_session?.Content.Title ?? "Session") - Silverbridge Harps GAC</PageTitle>
+
+<div class="page-container session-page">
+    <PageHeader Eyebrow="Sessions" Title="@(_session?.Content.Title ?? "Session")" Description="@_session?.Content.Summary" />
+    <a class="session-page__back" href="/coaching/sessions">Back to sessions</a>
+
+    <CoachingState State="State" OnRetry="ReloadAsync" BackHref="/coaching/sessions">
+        @if (_session is not null && _plan is not null)
+        {
+            <PublicationPanel Type="LibraryItemType.Session" Id="_session.Id" Publication="_session.Publication"
+                              EditHref="@($"/coaching/sessions/{_session.Id}/edit")" ListHref="/coaching/sessions" OnChanged="ReloadAsync">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="_isDuplicating" OnClick="DuplicateAsync">Copy and adapt</MudButton>
+                <MudButton Href="@($"/coaching/sessions/{_session.Id}/print")" Variant="Variant.Outlined" Color="Color.Primary">Print sheet</MudButton>
+            </PublicationPanel>
+
+            @if (_error is not null)
+            {
+                <MudAlert Severity="Severity.Error" role="alert">@_error</MudAlert>
+            }
+
+            <div class="session-page__columns">
+                <div>
+                    @foreach (IGrouping<DrillSection, SessionPart> section in _plan.Parts.GroupBy(part => part.Item.Section))
+                    {
+                        <section>
+                            <h2>@CoachingDisplay.LabelFor(section.Key)</h2>
+                            <ol start="@section.First().Number">
+                                @foreach (SessionPart part in section)
+                                {
+                                    <li @key="part.Number">
+                                        @if (part.Drill?.Diagram is { } diagram)
+                                        {
+                                            <div class="session-page__picture"><DrillBoard @key="@diagram.GetRawText()" Mode="thumbnail" Diagram="diagram" /></div>
+                                        }
+                                        <div class="session-page__part">
+                                            <p class="session-page__time">@part.Start to @part.End min</p>
+                                            <h3>
+                                                @if (part.Drill is null)
+                                                {
+                                                    @part.Title
+                                                }
+                                                else
+                                                {
+                                                    <a href="@($"/coaching/drills/{part.Item.DrillId}")">@part.Title</a>
+                                                }
+                                            </h3>
+                                            @if (part.IsMissing)
+                                            {
+                                                <p class="session-page__missing">This drill isn't in the library any more.</p>
+                                            }
+                                            @if (part.Drill is not null)
+                                            {
+                                                <p>@part.Drill.Summary</p>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(part.Item.Note))
+                                            {
+                                                <p class="session-page__note">@part.Item.Note</p>
+                                            }
+                                        </div>
+                                    </li>
+                                }
+                            </ol>
+                        </section>
+                    }
+                </div>
+
+                <aside aria-label="About the session">
+                    <dl>
+                        <div><dt>Time</dt><dd>@CoachingDisplay.MinutesLabel(_plan.TotalMinutes)</dd></div>
+                        @if (_plan.PlayersNeeded is { } players)
+                        {
+                            <div><dt>Players</dt><dd>At least @players</dd></div>
+                        }
+                        <div><dt>Suits</dt><dd>@CoachingDisplay.SuitsLabel(_session.Content.Audience)</dd></div>
+                        <div><dt>Code</dt><dd>@CoachingDisplay.LabelFor(_session.Content.Audience.Code)</dd></div>
+                    </dl>
+
+                    @if (_plan.Equipment.Count > 0)
+                    {
+                        <h2>Bring</h2>
+                        <ul>
+                            @foreach ((string drill, string equipment) in _plan.Equipment)
+                            {
+                                <li>@equipment <span>for @drill</span></li>
+                            }
+                        </ul>
+                    }
+
+                    @if (!string.IsNullOrWhiteSpace(_session.Content.Notes))
+                    {
+                        <h2>Notes</h2>
+                        <p class="session-page__notes">@_session.Content.Notes</p>
+                    }
+                </aside>
+            </div>
+        }
+    </CoachingState>
+</div>
+
+@code {
+    private SessionDetails? _session;
+    private SessionPlan? _plan;
+    private bool _isDuplicating;
+    private string? _error;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override Guid? RouteId => Id;
+
+    protected override async Task<bool> LoadAsync()
+    {
+        _error = null;
+        _session = await CoachingApiClient.GetSessionAsync(Id);
+        _plan = _session is null ? null : new SessionPlan(_session);
+        return _session is not null;
+    }
+
+    private async Task DuplicateAsync()
+    {
+        _isDuplicating = true;
+        _error = null;
+
+        try
+        {
+            Guid copy = await CoachingApiClient.DuplicateSessionAsync(Id);
+            Navigation.NavigateTo($"/coaching/sessions/{copy}/edit");
+        }
+        catch (Exception exception) when (IsApiFailure(exception))
+        {
+            _error = DescribeError(exception);
+        }
+        finally
+        {
+            _isDuplicating = false;
+        }
+    }
+}

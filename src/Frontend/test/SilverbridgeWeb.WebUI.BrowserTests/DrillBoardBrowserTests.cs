@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.Playwright;
 using Microsoft.Playwright.Xunit.v3;
@@ -117,6 +118,27 @@ public sealed class DrillBoardBrowserTests(HarnessFixture harness) : PageTest
             """);
 
         await Expect(Page.GetByRole(AriaRole.Img, new() { Name = "Shows 1 player, 2 orange cones, 1 blue cone." })).ToBeVisibleAsync();
+    }
+
+    [Fact]
+    public async Task Print_ShowsEveryStepInInkWithALetterForEachConeColour()
+    {
+        await OpenAsync("print", """
+            {"pitch":"Half","steps":[
+              {"note":"Start","lines":[{"kind":"Pass","x1":10,"y1":50,"x2":40,"y2":50}],"tokens":[
+                {"id":"a","kind":"Player","label":"1","x":10,"y":50},
+                {"id":"b","kind":"Cone","label":null,"x":20,"y":50},
+                {"id":"c","kind":"Cone","label":null,"x":40,"y":50,"colour":"Blue"}]},
+              {"note":null,"lines":[],"tokens":[{"id":"a","kind":"Player","label":"1","x":40,"y":50}]}]}
+            """);
+
+        await Expect(Page.Locator("figure")).ToHaveCountAsync(2);
+        await Expect(Page.Locator("figcaption")).ToHaveTextAsync(["Step 1: Start", "Step 2"]);
+        await Expect(Page.Locator("figure").First.Locator("text")).ToHaveTextAsync(["1", "O", "B"]);
+        await Expect(Page.GetByRole(AriaRole.List, new() { Name = "Key" }).GetByRole(AriaRole.Listitem))
+            .ToHaveTextAsync([new Regex("Player$"), new Regex("Orange cone$"), new Regex("Blue cone$"), new Regex("Pass$")]);
+        (await Page.Locator("figure svg [fill='#2f6d3c'], figure svg [stroke='#ffe066']").CountAsync()).Should().Be(0, "green and yellow don't print well");
+        await Expect(Page.GetByRole(AriaRole.Button)).ToHaveCountAsync(0);
     }
 
     [Fact]

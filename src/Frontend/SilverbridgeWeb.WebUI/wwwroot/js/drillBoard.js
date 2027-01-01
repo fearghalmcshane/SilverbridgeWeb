@@ -36,6 +36,17 @@ const CONE_COLOURS = {
     White: { fill: "#fff", edge: "#18213b" }
 };
 
+const SCREEN = {
+    grass: "#2f6d3c", marks: "#fff", edge: "#fff",
+    lines: { Run: "#fff", Pass: "#ffe066", Solo: "#fff", Shot: "#ffb15c" }
+};
+
+// Dark on white, to save ink. Cones get a letter, because their colours look alike in black and white.
+const PAPER = {
+    grass: "#fff", marks: "#555", edge: "#111", isPaper: true,
+    lines: { Run: "#111", Pass: "#111", Solo: "#111", Shot: "#111" }
+};
+
 const LINES = {
     Run: { name: "Run", meaning: "run without the ball" },
     Pass: { name: "Pass", meaning: "pass" },
@@ -67,8 +78,14 @@ class DrillBoard {
         this.isDirty = false;
         this.runs = 0;
         this.playing = 0;
+        this.ink = mode === "print" ? PAPER : SCREEN;
 
         root.replaceChildren();
+        if (mode === "print") {
+            this.buildPrint();
+            return;
+        }
+
         this.svg = svg("svg", { class: "drill-board__pitch", focusable: "false" });
 
         if (mode === "thumbnail") {
@@ -130,6 +147,43 @@ class DrillBoard {
         }
 
         this.root.append(this.buildLegend());
+    }
+
+    /** Every step next to each other, and a key for what is drawn. */
+    buildPrint() {
+        const steps = this.diagram.steps;
+        const figures = html("div", { class: "drill-board__figures" });
+        steps.forEach((step, index) => {
+            this.stepIndex = index;
+            const name = steps.length > 1 ? `Step ${index + 1}` : "";
+            this.svg = svg("svg", {
+                class: "drill-board__pitch", focusable: "false", role: "img",
+                "aria-label": `${[this.label, name].filter(Boolean).join(", ")}. ${this.summary()}`
+            });
+            this.drawPitch();
+            const figure = html("figure", {}, this.svg);
+            const caption = [name, step.note].filter(Boolean).join(": ");
+            if (caption) {
+                figure.append(html("figcaption", {}, caption));
+            }
+            figures.append(figure);
+        });
+
+        const tokens = steps.flatMap(step => step.tokens);
+        const lines = steps.flatMap(step => step.lines);
+        const key = html("ul", { class: "drill-board__legend", "aria-label": "Key" });
+        const add = (kind, text, colour) => key.append(html("li", {}, icon(kind, colour, PAPER), text));
+        for (const [kind, { name }] of Object.entries(TOKENS).filter(([kind]) => tokens.some(token => token.kind === kind))) {
+            if (kind === "Cone") {
+                Object.keys(CONE_COLOURS)
+                    .filter(colour => tokens.some(token => token.kind === kind && coneColourOf(token) === colour))
+                    .forEach(colour => add(kind, `${colour} cone`, colour));
+            } else {
+                add(kind, name);
+            }
+        }
+        Object.entries(LINES).filter(([kind]) => lines.some(line => line.kind === kind)).forEach(([kind, { name }]) => add(kind, name));
+        this.root.append(figures, key);
     }
 
     buildEditor() {
@@ -905,13 +959,14 @@ class DrillBoard {
             this.toMetres({ x: line.x2, y: line.y2 }),
             this.radius,
             this.isOnToken({ x: line.x2, y: line.y2 }),
-            this.selected?.line === index));
+            this.selected?.line === index,
+            this.ink));
 
         const drawn = [
-            svg("rect", { x: -margin, y: -margin, width: width + margin * 2, height: height + margin * 2, fill: "#2f6d3c" }),
-            ...drawMarkings(this.diagram.pitch, width, height),
+            svg("rect", { x: -margin, y: -margin, width: width + margin * 2, height: height + margin * 2, fill: this.ink.grass }),
+            ...drawMarkings(this.diagram.pitch, width, height, this.ink),
             ...lines,
-            ...tokens.map(token => drawToken(token, this.toMetres(token), this.radius, this.selected?.token === token.id))
+            ...tokens.map(token => drawToken(token, this.toMetres(token), this.radius, this.selected?.token === token.id, this.ink))
         ];
 
         if (this.preview) {
@@ -953,8 +1008,8 @@ function readDiagram(diagram) {
 }
 
 /** Gaelic pitch markings. `at` turns metres from the end line and metres across the pitch into a place in the drawing. */
-function drawMarkings(pitch, width, height) {
-    const style = { fill: "none", stroke: "#fff", "stroke-opacity": 0.5, "stroke-width": 0.35 };
+function drawMarkings(pitch, width, height, ink) {
+    const style = { fill: "none", stroke: ink.marks, "stroke-opacity": 0.5, "stroke-width": 0.35 };
     const marks = [svg("rect", { x: 0, y: 0, width, height, ...style })];
     const path = points => marks.push(svg("path", { d: `M${points.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join("L")}`, ...style }));
 
@@ -982,7 +1037,7 @@ function drawMarkings(pitch, width, height) {
         path(arc(at, 0, 40, 20, middle));
         for (const post of [-3.25, 3.25]) {
             const [x, y] = at(0, middle + post);
-            marks.push(svg("circle", { cx: x, cy: y, r: 0.7, fill: "#fff" }));
+            marks.push(svg("circle", { cx: x, cy: y, r: 0.7, fill: ink.marks }));
         }
     };
 
@@ -1006,9 +1061,9 @@ function arc(at, centre, radius, from, middle) {
     });
 }
 
-function drawToken(token, { x, y }, radius, isSelected) {
+function drawToken(token, { x, y }, radius, isSelected, ink = SCREEN) {
     const drawn = svg("g", { transform: `translate(${x.toFixed(2)} ${y.toFixed(2)})`, "data-token": token.id });
-    const outline = { stroke: "#fff", "stroke-width": radius * 0.14 };
+    const outline = { stroke: ink.edge, "stroke-width": radius * 0.14 };
     const r = radius;
 
     if (isSelected) {
@@ -1030,11 +1085,15 @@ function drawToken(token, { x, y }, radius, isSelected) {
             break;
         case "Cone": {
             const { fill, edge } = CONE_COLOURS[coneColourOf(token)];
-            drawn.append(svg("path", { d: `M0 ${-r * 0.7}L${r * 0.65} ${r * 0.55}H${-r * 0.65}Z`, fill, stroke: edge, "stroke-width": r * 0.1 }));
+            const letter = { x: r * 0.75, y: r * 0.5, fill: ink.edge, stroke: "#fff", "stroke-width": r * 0.25, "paint-order": "stroke" };
+            drawn.append(svg("path", { d: `M0 ${-r * 0.7}L${r * 0.65} ${r * 0.55}H${-r * 0.65}Z`, fill, stroke: ink.isPaper ? ink.edge : edge, "stroke-width": r * 0.1 }));
+            if (ink.isPaper) {
+                drawn.append(svg("text", { ...letter, "font-size": r * 1.2, "font-weight": 700, "font-family": "Inter, sans-serif" }, coneColourOf(token)[0]));
+            }
             break;
         }
         case "Goal":
-            drawn.append(svg("path", { d: `M${-r * 1.3} ${-r * 1.2}V${r}M${r * 1.3} ${-r * 1.2}V${r}M${-r * 1.3} 0H${r * 1.3}`, fill: "none", stroke: "#fff", "stroke-width": r * 0.3 }));
+            drawn.append(svg("path", { d: `M${-r * 1.3} ${-r * 1.2}V${r}M${r * 1.3} ${-r * 1.2}V${r}M${-r * 1.3} 0H${r * 1.3}`, fill: "none", stroke: ink.edge, "stroke-width": r * 0.3 }));
             break;
     }
 
@@ -1049,7 +1108,7 @@ function drawToken(token, { x, y }, radius, isSelected) {
 }
 
 /** Each kind has its own pattern as well as colour, so the drawing also works in black and white. */
-function drawLine(kind, from, to, radius, endsOnToken, isSelected) {
+function drawLine(kind, from, to, radius, endsOnToken, isSelected, ink = SCREEN) {
     const length = Math.hypot(to.x - from.x, to.y - from.y) || 0.01;
     const direction = { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
     const tip = Math.max(length * 0.4, endsOnToken ? length - radius * 1.15 : length);
@@ -1068,7 +1127,7 @@ function drawLine(kind, from, to, radius, endsOnToken, isSelected) {
         d = `M${points.length ? points.join("L") : place(0, 0)}L${place(end, 0)}`;
     }
 
-    const colour = kind === "Pass" ? "#ffe066" : kind === "Shot" ? "#ffb15c" : "#fff";
+    const colour = ink.lines[kind];
     const width = radius * (kind === "Shot" ? 0.42 : 0.24);
     const drawn = svg("g", { "data-line": kind });
     if (isSelected) {
@@ -1084,13 +1143,13 @@ function drawLine(kind, from, to, radius, endsOnToken, isSelected) {
 }
 
 /** The same drawing as on the pitch, for the buttons and the legend. */
-function icon(key, colour) {
+function icon(key, colour, ink = SCREEN) {
     const drawing = svg("svg", { viewBox: "0 0 24 24", class: "drill-board__icon", "aria-hidden": "true", focusable: "false" });
-    drawing.append(svg("rect", { width: 24, height: 24, rx: 4, fill: "#2f6d3c" }));
+    drawing.append(svg("rect", { width: 24, height: 24, rx: 4, fill: ink.grass }));
     if (key in LINES) {
-        drawing.append(drawLine(key, { x: 2, y: 12 }, { x: 22, y: 12 }, 6, false, false));
+        drawing.append(drawLine(key, { x: 2, y: 12 }, { x: 22, y: 12 }, 6, false, false, ink));
     } else if (key in TOKENS) {
-        drawing.append(drawToken({ id: "icon", kind: key, label: null, colour }, { x: 12, y: 12 }, 7, false));
+        drawing.append(drawToken({ id: "icon", kind: key, label: null, colour }, { x: ink.isPaper && key === "Cone" ? 8 : 12, y: 12 }, 7, false, ink));
     } else {
         drawing.append(svg("path", { d: "M12 3V21M3 12H21M9 6L12 3L15 6M9 18L12 21L15 18M6 9L3 12L6 15M18 9L21 12L18 15", fill: "none", stroke: "#fff", "stroke-width": 1.6 }));
     }

@@ -1,0 +1,88 @@
+@inject CoachingApiClient CoachingApiClient
+
+@using SilverbridgeWeb.WebUI.Services.ApiClients
+@using SilverbridgeWeb.WebUI.Services.Coaching
+
+<div class="drill-picker">
+    <LibraryFilters Query="Query" OnChanged="LoadAsync">
+        <MudSelect T="DrillSection?" Value="Query.Section" ValueChanged="SetSectionAsync" Label="Part of session" Variant="Variant.Outlined" Clearable="true"
+                   ToStringFunc="@(section => section is null ? string.Empty : CoachingDisplay.LabelFor(section.Value))">
+            @foreach (DrillSection section in Enum.GetValues<DrillSection>())
+            {
+                <MudSelectItem T="DrillSection?" Value="section">@CoachingDisplay.LabelFor(section)</MudSelectItem>
+            }
+        </MudSelect>
+    </LibraryFilters>
+
+    <p class="drill-picker__status" role="status">@_status</p>
+
+    <LibraryResults TItem="DrillSummary" Query="Query" Page="_drills" IsLoading="_isLoading" Failed="_failed" Noun="drill" OnChanged="LoadAsync">
+        <ItemTemplate Context="drill">
+            <li class="drill-picker__drill" @key="drill.Id">
+                <div>
+                    <strong>@drill.Title</strong>
+                    <p>@drill.Summary</p>
+                    <p class="drill-picker__facts">
+                        @CoachingDisplay.LabelFor(drill.Section), @CoachingDisplay.MinutesLabel(drill.DurationMinutes), @CoachingDisplay.PlayersLabel(drill.MinPlayers, drill.MaxPlayers)@(drill.Status == PublicationStatus.Published ? "" : $". {CoachingDisplay.LabelFor(drill.Status)}")
+                    </p>
+                </div>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" aria-label="@($"Add {drill.Title}")" OnClick="@(() => PickAsync(drill))">Add</MudButton>
+            </li>
+        </ItemTemplate>
+    </LibraryResults>
+</div>
+
+@code {
+    private LibraryPage<DrillSummary>? _drills;
+    private bool _isLoading;
+    private bool _failed;
+    private int _loadVersion;
+    private string? _status;
+
+    [Parameter, EditorRequired]
+    public LibraryQuery Query { get; set; } = new();
+
+    [Parameter]
+    public EventCallback<DrillSummary> OnPicked { get; set; }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task PickAsync(DrillSummary drill)
+    {
+        await OnPicked.InvokeAsync(drill);
+        _status = $"Added {drill.Title}.";
+    }
+
+    private Task SetSectionAsync(DrillSection? section)
+    {
+        Query.Section = section;
+        Query.Page = 1;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        int version = ++_loadVersion;
+        _isLoading = true;
+        _failed = false;
+
+        try
+        {
+            LibraryPage<DrillSummary> drills = await CoachingApiClient.GetDrillsAsync(Query);
+
+            // A slower, earlier search must not replace the results of a later one.
+            if (version == _loadVersion)
+            {
+                _drills = drills;
+            }
+        }
+        catch (Exception exception) when (CoachingPage.IsApiFailure(exception))
+        {
+            _failed |= version == _loadVersion;
+        }
+        finally
+        {
+            _isLoading &= version != _loadVersion;
+        }
+    }
+}

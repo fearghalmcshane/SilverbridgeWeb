@@ -153,6 +153,39 @@
     gap: .5rem;
 }
 
+.drill-board--print ::deep .drill-board__figures {
+    display: grid;
+    gap: .75rem 1rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.drill-board--print ::deep figure {
+    break-inside: avoid;
+    margin: 0;
+}
+
+.drill-board--print ::deep .drill-board__pitch {
+    border: 1px solid #555;
+    border-radius: 0;
+    width: 100%;
+}
+
+.drill-board--print ::deep figcaption {
+    font-size: .875rem;
+    margin-top: .25rem;
+    overflow-wrap: anywhere;
+}
+
+.drill-board--print ::deep .drill-board__legend {
+    color: inherit;
+}
+
+@media screen and (max-width: 599px) {
+    .drill-board--print ::deep .drill-board__figures {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .drill-board-error {
     color: var(--mud-palette-error);
 }
