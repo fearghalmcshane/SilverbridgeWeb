@@ -209,6 +209,17 @@ public sealed class CoachingPagesTests : IAsyncDisposable
     }
 
     [Fact]
+    public void DrillPicker_StopsWhenTheSessionIsFull()
+    {
+        IRenderedComponent<DrillPicker> cut = _context.Render<DrillPicker>(parameters => parameters
+            .Add(picker => picker.Query, new LibraryQuery())
+            .Add(picker => picker.IsFull, true));
+
+        cut.Find("[aria-label='Add Third man run']").HasAttribute("disabled").Should().BeTrue();
+        cut.Find(".drill-picker__status").TextContent.Should().Contain("The session is full");
+    }
+
+    [Fact]
     public void Session_ShowsTimesEquipmentAndMissingDrills()
     {
         IRenderedComponent<SessionView> cut = _context.Render<SessionView>(parameters => parameters.Add(page => page.Id, ItemId));

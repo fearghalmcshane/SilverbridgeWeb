@@ -82,6 +82,42 @@ public sealed class SessionTests
     }
 
     [Fact]
+    public void Restore_NeedsTheDrillsToBePublished()
+    {
+        Drill drill = CreateDrill("Third man run", _officer);
+        drill.ChangeStatus(PublicationAction.Publish, null, 1, _officer, _now);
+        Session session = Session.Create(Content([Use(drill)]), [drill], _officer, _now).Value;
+        Change(session, PublicationAction.Publish, _officer, drill);
+        Change(session, PublicationAction.Archive, _officer, drill);
+        drill.ChangeStatus(PublicationAction.Archive, null, 2, _officer, _now);
+
+        Assert.Equal("Sessions.DrillsNotRestored", Change(session, PublicationAction.Restore, _officer, drill).Error.Code);
+        Assert.Equal(PublicationStatus.Archived, session.Publication.Status);
+
+        drill.ChangeStatus(PublicationAction.Restore, null, 3, _officer, _now);
+        Assert.True(Change(session, PublicationAction.Restore, _officer, drill).IsSuccess);
+    }
+
+    [Fact]
+    public void DrillThatIsPrivateAgain_KeepsTheNameTheOfficerAlreadyKnew()
+    {
+        Drill drill = CreateDrill("Third man run", _author);
+        drill.ChangeStatus(PublicationAction.Submit, null, 1, _author, _now);
+        Session session = Create([Use(drill)], drill);
+        Change(session, PublicationAction.Submit, _author, drill);
+        drill.ChangeStatus(PublicationAction.Withdraw, null, 2, _author, _now);
+        drill.Edit(new DrillContent { Title = "Secret" }, 3, _author, _now);
+
+        string error = Change(session, PublicationAction.Publish, _officer, drill).Error.Description;
+        Result edited = session.Edit(Content([Use(drill)]), [drill], 2, _officer, _now);
+
+        Assert.Contains("Third man run", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("Secret", error, StringComparison.Ordinal);
+        Assert.True(edited.IsSuccess);
+        Assert.Equal("Third man run", Assert.Single(session.Items).Title);
+    }
+
+    [Fact]
     public void DeletedDrill_KeepsItsNameAndBlocksSharing()
     {
         Drill drill = CreateDrill("Third man run", _author);

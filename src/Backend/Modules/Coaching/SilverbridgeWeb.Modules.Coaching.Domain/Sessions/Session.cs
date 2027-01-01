@@ -44,7 +44,8 @@ public sealed class Session : Entity
             Publication = Publication.Start(author, utcNow)
         };
 
-        Result result = session.CheckNewDrills(content, drills, author);
+        drills = VisibleTo(author, drills);
+        Result result = session.CheckNewDrills(content, drills);
         if (result.IsFailure)
         {
             return Result.Failure<Session>(result.Error);
@@ -63,9 +64,11 @@ public sealed class Session : Entity
         CoachingActor actor,
         DateTime utcNow)
     {
+        drills = VisibleTo(actor, drills);
+
         if (Publication.CanEdit(actor))
         {
-            Result check = CheckNewDrills(content, drills, actor);
+            Result check = CheckNewDrills(content, drills);
             if (check.IsFailure)
             {
                 return check;
@@ -90,13 +93,17 @@ public sealed class Session : Entity
         CoachingActor actor,
         DateTime utcNow)
     {
-        if (action is PublicationAction.Submit or PublicationAction.Publish && Publication.AllowedActions(actor).Contains(action))
+        if (action is PublicationAction.Submit or PublicationAction.Publish or PublicationAction.Restore &&
+            Publication.AllowedActions(actor).Contains(action))
         {
             PublicationStatus next = action == PublicationAction.Submit ? PublicationStatus.Submitted : PublicationStatus.Published;
-            Result check = CheckShared(Items.Where(item => item.DrillId is not null), drills, next);
-            if (check.IsFailure)
+            string[] titles = FindUnshared(Items.Where(item => item.DrillId is not null), VisibleTo(actor, drills), next);
+            if (titles.Length > 0)
             {
-                return check;
+                // An archived session can't be edited, so its drills can't be taken out.
+                return Result.Failure(action == PublicationAction.Restore
+                    ? SessionErrors.DrillsNotRestored(titles)
+                    : DescribeUnshared(titles, next));
             }
         }
 
@@ -130,26 +137,35 @@ public sealed class Session : Entity
         Items = Items
     };
 
+    /// <summary>Someone else's draft counts as missing, so that its new name isn't shown to anyone else.</summary>
+    private static Drill[] VisibleTo(CoachingActor actor, IReadOnlyCollection<Drill> drills) =>
+        [.. drills.Where(drill => drill.Publication.CanView(actor))];
+
     /// <summary>Only checks drills that are new to the session, so one that was archived since doesn't block other changes.</summary>
-    private Result CheckNewDrills(SessionContent content, IReadOnlyCollection<Drill> drills, CoachingActor actor)
+    private Result CheckNewDrills(SessionContent content, IReadOnlyCollection<Drill> drills)
     {
         HashSet<Guid?> known = [.. Items.Select(item => item.DrillId)];
         SessionItem[] added = [.. content.Items.Where(item => item.DrillId is not null && !known.Contains(item.DrillId))];
 
-        return added.All(item => drills.Any(drill => drill.Id == item.DrillId && drill.Publication.CanView(actor)))
-            ? CheckShared(added, drills, Publication.Status)
-            : Result.Failure(SessionErrors.DrillNotFound);
+        if (!added.All(item => drills.Any(drill => drill.Id == item.DrillId)))
+        {
+            return Result.Failure(SessionErrors.DrillNotFound);
+        }
+
+        string[] titles = FindUnshared(added, drills, Publication.Status);
+
+        return titles.Length == 0 ? Result.Success() : Result.Failure(DescribeUnshared(titles, Publication.Status));
     }
 
-    /// <summary>Whether everyone who can see the session in this status can see its drills too.</summary>
-    private static Result CheckShared(IEnumerable<SessionItem> items, IReadOnlyCollection<Drill> drills, PublicationStatus status)
+    /// <summary>The drills that some people who can see the session in this status can't see.</summary>
+    private static string[] FindUnshared(IEnumerable<SessionItem> items, IReadOnlyCollection<Drill> drills, PublicationStatus status)
     {
         if (status is not (PublicationStatus.Submitted or PublicationStatus.Published))
         {
-            return Result.Success();
+            return [];
         }
 
-        string[] titles =
+        return
         [
             .. items
                 .Where(item => !drills.Any(drill => drill.Id == item.DrillId && IsShared(drill.Publication.Status)))
@@ -157,17 +173,13 @@ public sealed class Session : Entity
                 .Distinct()
         ];
 
-        return titles switch
-        {
-            [] => Result.Success(),
-            _ when status == PublicationStatus.Submitted => Result.Failure(SessionErrors.DrillsNotShared(titles)),
-            _ => Result.Failure(SessionErrors.DrillsNotPublished(titles))
-        };
-
         bool IsShared(PublicationStatus drillStatus) =>
             drillStatus == PublicationStatus.Published ||
             drillStatus == PublicationStatus.Submitted && status == PublicationStatus.Submitted;
     }
+
+    private static Error DescribeUnshared(string[] titles, PublicationStatus status) =>
+        status == PublicationStatus.Submitted ? SessionErrors.DrillsNotShared(titles) : SessionErrors.DrillsNotPublished(titles);
 
     private void SetContent(SessionContent content, IReadOnlyCollection<Drill> drills)
     {

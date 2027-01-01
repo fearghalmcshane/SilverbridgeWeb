@@ -19,4 +19,9 @@ public static class SessionErrors
         Error.Problem(
             "Sessions.DrillsNotPublished",
             $"These drills have to be in the library first: {string.Join(", ", titles)}. Publish each one, or take it out of the session.");
+
+    public static Error DrillsNotRestored(IEnumerable<string> titles) =>
+        Error.Problem(
+            "Sessions.DrillsNotRestored",
+            $"These drills aren't in the library any more: {string.Join(", ", titles)}. Put each one back first, or copy the session and take it out of the copy.");
 }

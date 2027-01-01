@@ -160,7 +160,10 @@ public sealed class CoachingLibraryPostgreSqlTests(CoachingHost host) : IClassFi
         Assert.Equal(10, Assert.Single(shared.GetProperty("drills").EnumerateArray()).GetProperty("content").GetProperty("durationMinutes").GetInt32());
 
         await ChangeStatusAsync(host.Officer, drillId, Archive, HttpStatusCode.NoContent);
-        Assert.Equal(0, (await GetAsync(host.Niamh, $"/coaching/sessions/{id}")).GetProperty("drills").GetArrayLength());
+        foreach (HttpClient client in new[] { host.Niamh, host.Pat, host.Officer })
+        {
+            Assert.Equal(0, (await GetAsync(client, $"/coaching/sessions/{id}")).GetProperty("drills").GetArrayLength());
+        }
 
         using HttpResponseMessage copied = await host.Niamh.PostAsync($"/coaching/sessions/{id}/duplicate", null, TestContext.Current.CancellationToken);
         Guid copy = await copied.Content.ReadFromJsonAsync<Guid>(TestContext.Current.CancellationToken);

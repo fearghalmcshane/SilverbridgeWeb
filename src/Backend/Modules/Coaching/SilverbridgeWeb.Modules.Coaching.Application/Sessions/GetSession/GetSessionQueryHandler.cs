@@ -2,6 +2,7 @@ using SilverbridgeWeb.Common.Application.Messaging;
 using SilverbridgeWeb.Common.Domain;
 using SilverbridgeWeb.Modules.Coaching.Application.Library;
 using SilverbridgeWeb.Modules.Coaching.Domain.Drills;
+using SilverbridgeWeb.Modules.Coaching.Domain.Library;
 using SilverbridgeWeb.Modules.Coaching.Domain.Sessions;
 
 namespace SilverbridgeWeb.Modules.Coaching.Application.Sessions.GetSession;
@@ -26,7 +27,7 @@ internal sealed class GetSessionQueryHandler(ISessionRepository repository, IDri
             content,
             [
                 .. drills
-                    .Where(drill => drill.Publication.CanView(request.Actor))
+                    .Where(drill => drill.Publication.Status != PublicationStatus.Archived && drill.Publication.CanView(request.Actor))
                     .Select(drill => new SessionDrillResponse(drill.Id, drill.GetContent(), drill.Publication.Status))
             ],
             PublicationResponse.From(session.Publication, request.Actor));

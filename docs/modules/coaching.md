@@ -28,7 +28,7 @@ It holds nothing about players. Squads, players and their profiles belong in a s
 | `Published` | Every coach | A manager edits or archives it. |
 | `Archived` | Its author and managers | A manager restores or deletes it. |
 
-A session can't be submitted until all its drills are submitted or published, and can't be published until they are all published. `Session` checks this, and checks drills added to a session that is already shared. A drill archived later stays in the session by name, but other coaches can't open it there.
+A session can't be submitted until all its drills are submitted or published, and can't be published or restored until they are all published. `Session` checks this, and checks drills added to a session that is already shared. A drill archived later stays in the session by name only, for everyone.
 
 A manager is anyone with `coaching:manage`. `Version` goes up with every change, and a change made from an old version is refused.
 

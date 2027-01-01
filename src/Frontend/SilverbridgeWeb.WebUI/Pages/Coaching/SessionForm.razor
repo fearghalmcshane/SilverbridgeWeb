@@ -114,7 +114,7 @@
 <MudDialog @bind-Visible="_isPicking" Options="PickerOptions">
     <TitleContent><MudText Typo="Typo.h6">Add drills to @CoachingDisplay.LabelFor(_pickingFor)</MudText></TitleContent>
     <DialogContent>
-        <DrillPicker Query="_picker" OnPicked="AddDrill" />
+        <DrillPicker Query="_picker" IsFull="IsFull" OnPicked="AddDrill" />
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => _isPicking = false)">Done</MudButton>
@@ -205,13 +205,8 @@
         _isPicking = true;
     }
 
-    private void AddDrill(DrillSummary drill)
-    {
-        if (!IsFull)
-        {
-            Add(new SessionItem { Section = _pickingFor, DrillId = drill.Id, Title = drill.Title, Minutes = drill.DurationMinutes });
-        }
-    }
+    private void AddDrill(DrillSummary drill) =>
+        Add(new SessionItem { Section = _pickingFor, DrillId = drill.Id, Title = drill.Title, Minutes = drill.DurationMinutes });
 
     /// <summary>At the end of its section. The list always stays in the order of the sections.</summary>
     private void Add(SessionItem item)

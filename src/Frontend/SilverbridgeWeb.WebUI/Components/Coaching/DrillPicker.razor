@@ -14,7 +14,7 @@
         </MudSelect>
     </LibraryFilters>
 
-    <p class="drill-picker__status" role="status">@_status</p>
+    <p class="drill-picker__status" role="status">@_status@(IsFull ? $" The session is full: it can have {SessionContent.MaxItems} drills and activities." : "")</p>
 
     <LibraryResults TItem="DrillSummary" Query="Query" Page="_drills" IsLoading="_isLoading" Failed="_failed" Noun="drill" OnChanged="LoadAsync">
         <ItemTemplate Context="drill">
@@ -26,7 +26,7 @@
                         @CoachingDisplay.LabelFor(drill.Section), @CoachingDisplay.MinutesLabel(drill.DurationMinutes), @CoachingDisplay.PlayersLabel(drill.MinPlayers, drill.MaxPlayers)@(drill.Status == PublicationStatus.Published ? "" : $". {CoachingDisplay.LabelFor(drill.Status)}")
                     </p>
                 </div>
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" aria-label="@($"Add {drill.Title}")" OnClick="@(() => PickAsync(drill))">Add</MudButton>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="IsFull" aria-label="@($"Add {drill.Title}")" OnClick="@(() => PickAsync(drill))">Add</MudButton>
             </li>
         </ItemTemplate>
     </LibraryResults>
@@ -42,6 +42,10 @@
     [Parameter, EditorRequired]
     public LibraryQuery Query { get; set; } = new();
 
+    /// <summary>The session can't take any more.</summary>
+    [Parameter]
+    public bool IsFull { get; set; }
+
     [Parameter]
     public EventCallback<DrillSummary> OnPicked { get; set; }
 
@@ -49,6 +53,12 @@
 
     private async Task PickAsync(DrillSummary drill)
     {
+        // A quick second click can arrive before the button is disabled.
+        if (IsFull)
+        {
+            return;
+        }
+
         await OnPicked.InvokeAsync(drill);
         _status = $"Added {drill.Title}.";
     }
