@@ -6,7 +6,7 @@ description: "Runs, inspects and debugs this repo's local stack with the Aspire 
 # Aspire (local stack for SilverbridgeWeb)
 
 The AppHost is a **csproj AppHost** — `src/Aspire/SilverbridgeWeb.AppHost/SilverbridgeWeb.AppHost.csproj` using
-`Aspire.AppHost.Sdk` (version in that csproj) — with all resources defined in `src/Aspire/SilverbridgeWeb.AppHost/Program.cs`
+`Microsoft.NET.Sdk` and the `Aspire.Hosting.*` packages — with all resources defined in `src/Aspire/SilverbridgeWeb.AppHost/Program.cs`
 (not `apphost.cs`/`apphost.ts`). Shared service defaults (OpenTelemetry, health checks, service discovery, resilience) are
 in `src/Aspire/SilverbridgeWeb.ServiceDefaults`. Docker must be running.
 
@@ -115,6 +115,6 @@ Inspect data in pgAdmin (http://localhost:5050): schemas per module, `outbox_mes
 - Don't use `aspire start --isolated` here: it isolates user secrets, so none of the parameters above are available.
 - Don't run two AppHosts at once (fixed ports 5050 and 10000).
 - Never run `aspire deploy` locally — CI deploys the dev site and production (see `docs/deployment.md`). It is denied in `.claude/settings.json`.
-- Never install the Aspire workload — it is obsolete; the SDK comes from `Aspire.AppHost.Sdk`.
+- Never install the Aspire workload — it is obsolete; the AppHost only needs the `Aspire.Hosting.*` packages.
 - Data volumes persist Postgres/Azurite/Redis data between runs; to start clean, stop the app and remove the volumes with Docker.
 - Prefer `aspire docs search` / https://aspire.dev for Aspire API questions over reading NuGet caches.

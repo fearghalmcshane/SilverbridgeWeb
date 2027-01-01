@@ -2,7 +2,7 @@
 
 These rules add to the root [AGENTS.md](../../AGENTS.md). Use the `aspire` skill to run and debug the stack (Aspire CLI + the Aspire MCP server in `.mcp.json`).
 
-## AppHost (`SilverbridgeWeb.AppHost/Program.cs`, `Aspire.AppHost.Sdk`)
+## AppHost (`SilverbridgeWeb.AppHost/Program.cs`)
 
 | Resource | Notes |
 |---|---|
