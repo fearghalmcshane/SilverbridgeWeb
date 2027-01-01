@@ -100,14 +100,14 @@ Sources: [`Presentation/Articles`](../../src/Backend/Modules/News/SilverbridgeWe
 | `News:Outbox:IntervalInSeconds` / `BatchSize` | 5 / 50 | 15 / 20 |
 | `News:Inbox:IntervalInSeconds` / `BatchSize` | 5 / 50 | 15 / 20 |
 
-The blob container client `newsMedia` (container `news-media`) is registered in the API's `Program.cs` with `builder.AddAzureBlobContainerClient("newsMedia")`. Its connection comes from the AppHost reference `WithReference(newsMedia)`: Azurite locally, Azure Storage when deployed.
+The blob container client `newsMedia` (container `news-media`) is registered in the API's `Program.cs`, as described in [blob storage](../integrations/blob-storage.md). Its connection comes from the AppHost reference `WithReference(newsMedia)`: Azurite locally, Azure Storage when deployed.
 
 ## External integrations
 
 Azure Blob Storage. See [docs/integrations/blob-storage.md](../integrations/blob-storage.md).
 
 - [`AzureBlobFileStorageService`](../../src/Backend/Modules/News/SilverbridgeWeb.Modules.News.Infrastructure/FileStorage/AzureBlobFileStorageService.cs) names blobs `{ulid}{ext}` and returns the blob URI.
-- [`NewsMediaContainerInitializer`](../../src/Backend/Modules/News/SilverbridgeWeb.Modules.News.Infrastructure/FileStorage/NewsMediaContainerInitializer.cs) is a hosted service. It ensures the container exists with **Blob**-level public read access, and only logs a warning if that fails.
+- [`NewsMediaContainerInitializer`](../../src/Backend/Modules/News/SilverbridgeWeb.Modules.News.Infrastructure/FileStorage/NewsMediaContainerInitializer.cs) is a background service. It ensures the container exists with **Blob**-level public read access, and only logs a warning if that fails.
 
 Match reports come from Team Tally indirectly, through Matches. See [docs/integrations/team-tally.md](../integrations/team-tally.md).
 

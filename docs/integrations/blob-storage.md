@@ -17,7 +17,7 @@ Defined in [AppHost Program.cs](../../src/Aspire/SilverbridgeWeb.AppHost/Program
 News infrastructure ([FileStorage/](../../src/Backend/Modules/News/SilverbridgeWeb.Modules.News.Infrastructure/FileStorage)):
 
 - `AzureBlobFileStorageService` implements `IFileStorageService` (Application abstraction). `UploadAsync` stores the blob as `<lower-case ULID><original extension>` with the request's content type and returns the blob's absolute URI. `DeleteAsync` deletes by URL if the blob exists.
-- `NewsMediaContainerInitializer` is a hosted service. It creates the container with `PublicAccessType.Blob` and sets the access policy if needed. It matters most for **Azurite**, which creates containers private. A failure is logged as a warning and does not stop the API.
+- `NewsMediaContainerInitializer` is a hosted service. It creates the container with `PublicAccessType.Blob` and sets the access policy if needed. It matters most for **Azurite**, which creates containers private. It runs in the background, and a failure is logged as a warning, so a storage problem neither stops nor delays the API.
 
 ## Upload endpoint
 
